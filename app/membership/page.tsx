@@ -187,7 +187,7 @@ export default function Membership() {
           <p style={{ fontSize: isMobile ? '20px' : '26px', fontWeight: '700', color: '#ffffff', letterSpacing: '-0.5px', lineHeight: '1.55', fontStyle: 'italic', margin: '0 0 20px' }}>
             &ldquo;You are not buying a course. You are buying your freedom. The difference is in how seriously you treat what you are given.&rdquo;
           </p>
-          <div style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', letterSpacing: '0.14em', textTransform: 'uppercase' as const, color: 'rgba(255,255,255,0.25)' }}>— Mauro, Flow Capitals</div>
+          <div style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', letterSpacing: '0.14em', textTransform: 'uppercase' as const, color: 'rgba(255,255,255,0.25)' }}>— Mauro &amp; Oliwier, Flow Capitals</div>
         </div>
       </div>
 

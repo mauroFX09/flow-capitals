@@ -25,8 +25,8 @@ type Progress = { lesson_id: string; completed: boolean }
 
 // The two mentor paths for the technical lessons.
 const TRACKS = [
-  { key: 'mauro',   name: 'Mauro Steenhoudt', approach: 'Quant Trading for Props', role: 'Founder & Head Mentor', focus: 'A rules-based, data-driven approach built for prop firm challenges: defined edge, strict risk and repeatable execution.' },
-  { key: 'oliwier', name: 'Oliwier Kowal',    approach: 'ICT Trading',             role: 'Mentor & Partner',      focus: 'Based on ICT teachings: market structure, liquidity, order blocks and fair value gaps, broken down step by step.' },
+  { key: 'mauro',   name: 'Mauro Steenhoudt', approach: 'Quant Trading for Props', role: 'Co-founder', focus: 'A rules-based, data-driven approach built for prop firm challenges: defined edge, strict risk and repeatable execution.' },
+  { key: 'oliwier', name: 'Oliwier Kowal',    approach: 'ICT Trading',             role: 'Co-founder',           focus: 'Based on ICT teachings: market structure, liquidity, order blocks and fair value gaps, broken down step by step.' },
 ] as const
 type TrackKey = typeof TRACKS[number]['key']
 

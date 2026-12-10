@@ -67,15 +67,15 @@ export default function Login() {
           <div style={{ position: 'relative', maxWidth: '480px' }}>
             <div style={{ width: '3px', height: '60px', background: '#2B5EA7', marginBottom: '32px', borderRadius: '2px' }} />
             <blockquote style={{ fontFamily: 'var(--font-playfair)', fontSize: '32px', fontWeight: '700', color: '#ffffff', lineHeight: '1.3', letterSpacing: '-0.5px', marginBottom: '24px' }}>
-              "Years of failure.<br />Every euro saved.<br />Every mistake made twice.<br />This is what it took."
+              "Two mentors.<br />Two edges.<br />One standard:<br />consistency."
             </blockquote>
             <p style={{ fontFamily: 'var(--font-inter)', fontSize: '14px', color: 'rgba(255,255,255,0.4)', letterSpacing: '0.06em' }}>
-              — Mauro Steenhoudt, Founder
+              — Mauro &amp; Oliwier, Co-founders
             </p>
           </div>
 
           <div style={{ display: 'flex', gap: '40px', position: 'relative' }}>
-            {[{ value: '7', label: 'Stage Roadmap' }, { value: '€200K', label: 'Max Funded Capital' }, { value: '3+', label: 'Years of Research' }].map(stat => (
+            {[{ value: '7', label: 'Stage Roadmap' }, { value: '$200K', label: 'Max Funded Capital' }, { value: '3+', label: 'Years of Research' }].map(stat => (
               <div key={stat.label}>
                 <div style={{ fontFamily: 'var(--font-playfair)', fontSize: '22px', fontWeight: '700', color: '#ffffff', marginBottom: '2px' }}>{stat.value}</div>
                 <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: 'rgba(255,255,255,0.35)', letterSpacing: '0.08em', textTransform: 'uppercase' as const }}>{stat.label}</div>

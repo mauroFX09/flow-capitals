@@ -3,15 +3,16 @@ import { useEffect, useState } from 'react'
 import Nav from '@/components/Nav'
 import Footer from '@/components/Footer'
 
+// Real time zones, so summer/winter time is always right
 const CLOCKS = [
-  { city: 'LONDON', offset: 1 },
-  { city: 'NEW YORK', offset: -4 },
-  { city: 'TOKYO', offset: 9 },
-  { city: 'DUBAI', offset: 4 },
-  { city: 'CHICAGO', offset: -5 },
-  { city: 'HONG KONG', offset: 8 },
-  { city: 'SYDNEY', offset: 10 },
-  { city: 'FRANKFURT', offset: 2 },
+  { city: 'LONDON', zone: 'Europe/London' },
+  { city: 'NEW YORK', zone: 'America/New_York' },
+  { city: 'TOKYO', zone: 'Asia/Tokyo' },
+  { city: 'DUBAI', zone: 'Asia/Dubai' },
+  { city: 'CHICAGO', zone: 'America/Chicago' },
+  { city: 'HONG KONG', zone: 'Asia/Hong_Kong' },
+  { city: 'SYDNEY', zone: 'Australia/Sydney' },
+  { city: 'FRANKFURT', zone: 'Europe/Berlin' },
 ]
 
 const STAGES = [
@@ -24,14 +25,8 @@ const STAGES = [
   { num: 'VII', title: 'Independence', desc: 'You no longer need to ask. You have the system, the data, and the discipline to trade on your own terms, at your own level.' },
 ]
 
-function getTime(offset: number) {
-  const d = new Date()
-  const utc = d.getUTCHours() * 3600 + d.getUTCMinutes() * 60 + d.getUTCSeconds()
-  const t = (utc + offset * 3600 + 86400) % 86400
-  const h = Math.floor(t / 3600).toString().padStart(2, '0')
-  const m = Math.floor((t % 3600) / 60).toString().padStart(2, '0')
-  const s = (t % 60).toString().padStart(2, '0')
-  return `${h}:${m}:${s}`
+function getTime(zone: string) {
+  return new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(new Date())
 }
 
 function JournalMockup({ isMobile }: { isMobile: boolean }) {
@@ -90,7 +85,7 @@ function JournalMockup({ isMobile }: { isMobile: boolean }) {
               <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2,1fr)' : 'repeat(4,1fr)', gap: '8px', marginBottom: '10px' }}>
                 <div style={{ background: '#ffffff', borderRadius: '10px', padding: '12px 14px', boxShadow: '0 1px 4px rgba(0,0,0,0.05)' }}>
                   <div style={{ fontFamily: 'var(--font-inter)', fontSize: '7px', color: '#8a8070', letterSpacing: '0.1em', textTransform: 'uppercase' as const, marginBottom: '6px' }}>Total Net P&L</div>
-                  <div style={{ fontFamily: 'var(--font-playfair)', fontSize: isMobile ? '14px' : '17px', fontWeight: '700', color: '#22c55e', marginBottom: '2px' }}>+2,856€</div>
+                  <div style={{ fontFamily: 'var(--font-playfair)', fontSize: isMobile ? '14px' : '17px', fontWeight: '700', color: '#22c55e', marginBottom: '2px' }}>+$2,856</div>
                   <div style={{ fontFamily: 'var(--font-inter)', fontSize: '8px', color: '#8a8070' }}>4 trades</div>
                 </div>
                 <div style={{ background: '#ffffff', borderRadius: '10px', padding: '12px 14px', boxShadow: '0 1px 4px rgba(0,0,0,0.05)', display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -103,18 +98,18 @@ function JournalMockup({ isMobile }: { isMobile: boolean }) {
                 </div>
                 <div style={{ background: '#ffffff', borderRadius: '10px', padding: '12px 14px', boxShadow: '0 1px 4px rgba(0,0,0,0.05)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <svg width="34" height="34" viewBox="0 0 34 34"><circle cx="17" cy="17" r="13" fill="none" stroke="#f0f0f0" strokeWidth="4"/><circle cx="17" cy="17" r="13" fill="none" stroke="#22c55e" strokeWidth="4" strokeDasharray="65 17" strokeLinecap="round" transform="rotate(-90 17 17)"/><text x="17" y="21" textAnchor="middle" fontSize="7" fontWeight="700" fill="#2B5EA7" fontFamily="sans-serif">3.13</text></svg>
-                  <div><div style={{ fontFamily: 'var(--font-inter)', fontSize: '7px', color: '#8a8070', marginBottom: '4px', letterSpacing: '0.1em' }}>AVG WIN/LOSS</div><div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', color: '#22c55e', fontWeight: '700' }}>+2100€</div><div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', color: '#ef4444' }}>-672€</div></div>
+                  <div><div style={{ fontFamily: 'var(--font-inter)', fontSize: '7px', color: '#8a8070', marginBottom: '4px', letterSpacing: '0.1em' }}>AVG WIN/LOSS</div><div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', color: '#22c55e', fontWeight: '700' }}>+$2100</div><div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', color: '#ef4444' }}>-$672</div></div>
                 </div>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '3fr 2fr', gap: '8px' }}>
                 <div style={{ background: '#ffffff', borderRadius: '10px', padding: '14px 16px', boxShadow: '0 1px 4px rgba(0,0,0,0.05)' }}>
                   <div style={{ fontFamily: 'var(--font-inter)', fontSize: '7px', color: '#8a8070', letterSpacing: '0.1em', textTransform: 'uppercase' as const, marginBottom: '2px' }}>Cumulative P&L</div>
-                  <div style={{ fontFamily: 'var(--font-playfair)', fontSize: '15px', fontWeight: '700', color: '#22c55e', marginBottom: '8px' }}>+2,856€</div>
+                  <div style={{ fontFamily: 'var(--font-playfair)', fontSize: '15px', fontWeight: '700', color: '#22c55e', marginBottom: '8px' }}>+$2,856</div>
                   <svg width="100%" height="64" viewBox="0 0 280 64" preserveAspectRatio="none"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#22c55e" stopOpacity="0.18"/><stop offset="100%" stopColor="#22c55e" stopOpacity="0"/></linearGradient></defs><path d="M0,58 C30,58 40,18 70,14 C100,10 115,28 145,22 C175,16 190,6 220,4 C250,2 265,8 280,6" fill="none" stroke="#22c55e" strokeWidth="1.8"/><path d="M0,58 C30,58 40,18 70,14 C100,10 115,28 145,22 C175,16 190,6 220,4 C250,2 265,8 280,6 L280,64 L0,64 Z" fill="url(#g)"/><text x="0" y="63" fontSize="7" fill="#8a8070" fontFamily="sans-serif">11 Jun</text><text x="115" y="63" fontSize="7" fill="#8a8070" fontFamily="sans-serif">17 Jun</text><text x="240" y="63" fontSize="7" fill="#8a8070" fontFamily="sans-serif">25 Jun</text></svg>
                 </div>
                 <div style={{ background: '#ffffff', borderRadius: '10px', padding: '14px 16px', boxShadow: '0 1px 4px rgba(0,0,0,0.05)' }}>
                   <div style={{ fontFamily: 'var(--font-inter)', fontSize: '7px', color: '#8a8070', letterSpacing: '0.1em', textTransform: 'uppercase' as const, marginBottom: '10px' }}>Recent Trades</div>
-                  {[{ ab: 'NA', pair: 'NAS100', result: 'LOSS', pnl: '-344€', win: false }, { ab: 'EU', pair: 'EUR/USD', result: 'WIN', pnl: '+1200€', win: true }, { ab: 'US', pair: 'USD/JPY', result: 'LOSS', pnl: '-1000€', win: false }, { ab: 'GB', pair: 'GBP/USD', result: 'WIN', pnl: '+3000€', win: true }].map(t => (
+                  {[{ ab: 'NA', pair: 'NAS100', result: 'LOSS', pnl: '-$344', win: false }, { ab: 'EU', pair: 'EUR/USD', result: 'WIN', pnl: '+$1200', win: true }, { ab: 'US', pair: 'USD/JPY', result: 'LOSS', pnl: '-$1000', win: false }, { ab: 'GB', pair: 'GBP/USD', result: 'WIN', pnl: '+$3000', win: true }].map(t => (
                     <div key={t.pair} style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px' }}>
                       <div style={{ width: '24px', height: '24px', borderRadius: '6px', background: 'rgba(43,94,167,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><span style={{ fontFamily: 'var(--font-inter)', fontSize: '7px', fontWeight: '700', color: '#2B5EA7' }}>{t.ab}</span></div>
                       <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', fontWeight: '700', color: '#1a1a1a' }}>{t.pair}</div></div>
@@ -144,10 +139,10 @@ function JournalMockup({ isMobile }: { isMobile: boolean }) {
                 </thead>
                 <tbody>
                   {[
-                    { date: '25 Jun', pair: 'NAS100', dir: 'Short', session: 'NY KZ', result: 'LOSS', pnl: '-344€', rr: '—', win: false },
-                    { date: '19 Jun', pair: 'GBP/USD', dir: 'Short', session: 'London KZ', result: 'WIN', pnl: '+390€', rr: '1:2.6', win: true },
-                    { date: '16 Jun', pair: 'EUR/USD', dir: 'Long', session: 'NY KZ', result: 'WIN', pnl: '+210€', rr: '1:1.4', win: true },
-                    { date: '11 Jun', pair: 'USD/CAD', dir: 'Short', session: 'London KZ', result: 'BE', pnl: '€0', rr: '—', win: false },
+                    { date: '25 Jun', pair: 'NAS100', dir: 'Short', session: 'NY KZ', result: 'LOSS', pnl: '-$344', rr: '—', win: false },
+                    { date: '19 Jun', pair: 'GBP/USD', dir: 'Short', session: 'London KZ', result: 'WIN', pnl: '+$390', rr: '1:2.6', win: true },
+                    { date: '16 Jun', pair: 'EUR/USD', dir: 'Long', session: 'NY KZ', result: 'WIN', pnl: '+$210', rr: '1:1.4', win: true },
+                    { date: '11 Jun', pair: 'USD/CAD', dir: 'Short', session: 'London KZ', result: 'BE', pnl: '$0', rr: '—', win: false },
                   ].map(t => (
                     <tr key={t.date + t.pair} style={{ borderBottom: '0.5px solid rgba(0,0,0,0.04)' }}>
                       <td style={{ padding: '9px 12px', fontFamily: 'var(--font-inter)', fontSize: '9px', color: '#8a8070' }}>{t.date}</td>
@@ -173,7 +168,7 @@ function JournalMockup({ isMobile }: { isMobile: boolean }) {
                   <div key={String(label)} style={{ marginBottom: '10px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
                       <span style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', color: '#3a3a3a' }}>{String(label)}</span>
-                      <span style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', fontWeight: '700', color: pos ? '#22c55e' : '#ef4444' }}>{pos ? '+' : ''}{Number(val)}€</span>
+                      <span style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', fontWeight: '700', color: pos ? '#22c55e' : '#ef4444' }}>{pos ? '+' : '-'}${Math.abs(Number(val))}</span>
                     </div>
                     <div style={{ height: '4px', background: 'rgba(0,0,0,0.06)', borderRadius: '2px', overflow: 'hidden' }}>
                       <div style={{ height: '100%', width: `${Math.abs(Number(val)) / 5}%`, background: pos ? '#22c55e' : '#ef4444', borderRadius: '2px', maxWidth: '100%' }} />
@@ -183,7 +178,7 @@ function JournalMockup({ isMobile }: { isMobile: boolean }) {
               </div>
               <div style={{ background: '#ffffff', borderRadius: '10px', padding: '16px', boxShadow: '0 1px 4px rgba(0,0,0,0.05)' }}>
                 <div style={{ fontFamily: 'var(--font-inter)', fontSize: '7px', color: '#8a8070', letterSpacing: '0.1em', textTransform: 'uppercase' as const, marginBottom: '12px' }}>Key Metrics</div>
-                {[['Best trade', '+€480'], ['Worst trade', '-€344'], ['Avg R:R', '1:2.1'], ['Plan followed', '75%'], ['Most traded', 'EUR/USD'], ['Best session', 'London KZ']].map(([label, val]) => (
+                {[['Best trade', '+$480'], ['Worst trade', '-$344'], ['Avg R:R', '1:2.1'], ['Plan followed', '75%'], ['Most traded', 'EUR/USD'], ['Best session', 'London KZ']].map(([label, val]) => (
                   <div key={String(label)} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '0.5px solid rgba(0,0,0,0.05)' }}>
                     <span style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', color: '#8a8070' }}>{String(label)}</span>
                     <span style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', fontWeight: '700', color: '#1a1a1a' }}>{String(val)}</span>
@@ -198,13 +193,38 @@ function JournalMockup({ isMobile }: { isMobile: boolean }) {
   )
 }
 
+// Brand visual used until the photo of Mauro & Oliwier arrives: a calm equity curve on navy
+function BrandVisual({ id }: { id: string }) {
+  return (
+    <svg viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} aria-hidden="true">
+      <defs>
+        <linearGradient id={`${id}-fill`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#2B5EA7" stopOpacity="0.45" />
+          <stop offset="100%" stopColor="#2B5EA7" stopOpacity="0" />
+        </linearGradient>
+        <linearGradient id={`${id}-line`} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#2B5EA7" />
+          <stop offset="100%" stopColor="#7aaee8" />
+        </linearGradient>
+      </defs>
+      <rect width="600" height="400" fill="#0d1929" />
+      {[80, 160, 240, 320].map(y => <line key={y} x1="0" x2="600" y1={y} y2={y} stroke="rgba(122,174,232,0.08)" strokeWidth="1" />)}
+      {[100, 200, 300, 400, 500].map(x => <line key={x} y1="0" y2="400" x1={x} x2={x} stroke="rgba(122,174,232,0.05)" strokeWidth="1" />)}
+      <path d="M0,330 C40,325 60,300 95,305 C130,310 150,270 190,262 C230,254 245,280 280,250 C315,220 335,232 370,200 C405,168 420,186 455,150 C490,114 510,128 545,96 C570,74 585,80 600,70 L600,400 L0,400 Z" fill={`url(#${id}-fill)`} />
+      <path d="M0,330 C40,325 60,300 95,305 C130,310 150,270 190,262 C230,254 245,280 280,250 C315,220 335,232 370,200 C405,168 420,186 455,150 C490,114 510,128 545,96 C570,74 585,80 600,70" fill="none" stroke={`url(#${id}-line)`} strokeWidth="3" strokeLinecap="round" />
+      <circle cx="545" cy="96" r="5" fill="#7aaee8" />
+      <circle cx="545" cy="96" r="12" fill="none" stroke="rgba(122,174,232,0.35)" strokeWidth="1.5" />
+    </svg>
+  )
+}
+
 export default function Home() {
   const [times, setTimes] = useState(CLOCKS.map(() => ''))
   const [isMobile, setIsMobile] = useState(false)
   const [activeStage, setActiveStage] = useState<number | null>(null)
 
   useEffect(() => {
-    const interval = setInterval(() => setTimes(CLOCKS.map(c => getTime(c.offset))), 1000)
+    const interval = setInterval(() => setTimes(CLOCKS.map(c => getTime(c.zone))), 1000)
     return () => clearInterval(interval)
   }, [])
 
@@ -215,7 +235,7 @@ export default function Home() {
     return () => window.removeEventListener('resize', check)
   }, [])
 
-  const bg = 'linear-gradient(160deg, #eef3fb 0%, #f8faff 50%, #ffffff 100%)'
+  const bg = '#F5F2EC'
 
   return (
     <div style={{ background: '#ffffff', fontFamily: 'var(--font-playfair)' }}>
@@ -228,11 +248,11 @@ export default function Home() {
         </video>
         <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to bottom, rgba(10,10,10,0.5) 0%, rgba(10,10,10,0.4) 50%, rgba(10,10,10,0.8) 100%)' }} />
         {!isMobile && (
-          <div style={{ position: 'absolute', left: '28px', top: '50%', transform: 'translateY(-50%)', display: 'flex', flexDirection: 'column', gap: '16px', zIndex: 2 }}>
+          <div style={{ position: 'absolute', left: '32px', top: '50%', transform: 'translateY(-50%)', display: 'flex', flexDirection: 'column', gap: '16px', zIndex: 2, textShadow: '0 1px 8px rgba(0,0,0,0.55)' }}>
             {CLOCKS.map((c, i) => (
               <div key={c.city}>
-                <div style={{ fontSize: '8px', letterSpacing: '0.12em', color: 'rgba(255,255,255,0.35)', marginBottom: '1px', fontFamily: 'var(--font-inter)' }}>{c.city}</div>
-                <div style={{ fontFamily: 'var(--font-playfair)', fontSize: '15px', color: 'rgba(255,255,255,0.75)' }}>{times[i]}</div>
+                <div style={{ fontSize: '11px', fontWeight: 600, letterSpacing: '0.14em', color: 'rgba(255,255,255,0.85)', marginBottom: '2px', fontFamily: 'var(--font-inter)' }}>{c.city}</div>
+                <div style={{ fontFamily: 'var(--font-playfair)', fontSize: '18px', color: '#ffffff', fontVariantNumeric: 'tabular-nums' }}>{times[i]}</div>
               </div>
             ))}
           </div>
@@ -247,11 +267,12 @@ export default function Home() {
           <div style={{ width: '120px', height: '3px', background: '#2B5EA7', margin: '0 auto 14px' }} />
           <p style={{ fontFamily: 'var(--font-playfair)', fontStyle: 'italic', fontSize: isMobile ? '16px' : '20px', color: 'rgba(255,255,255,0.8)', letterSpacing: isMobile ? '3px' : '5px', margin: '0 0 28px' }}>Capitals.</p>
           <p style={{ fontFamily: 'var(--font-playfair)', fontStyle: 'italic', fontSize: isMobile ? '16px' : '21px', color: '#ffffff', lineHeight: '1.6', maxWidth: '600px', margin: '0 0 8px' }}>
-            &ldquo;Years of failure. Every euro saved. Every mistake made twice.
+            &ldquo;Two mentors. Two edges.
           </p>
           <p style={{ fontFamily: 'var(--font-playfair)', fontStyle: 'italic', fontSize: isMobile ? '16px' : '21px', color: '#7aaee8', lineHeight: '1.6', maxWidth: '600px', margin: isMobile ? '0 0 32px' : '0 0 48px' }}>
-            This is what it took to find the blueprint. Now it is yours.&rdquo;
+            One standard: consistency.&rdquo;
           </p>
+          <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', fontWeight: 600, letterSpacing: '0.14em', textTransform: 'uppercase' as const, color: 'rgba(255,255,255,0.7)', margin: isMobile ? '-20px 0 32px' : '-32px 0 48px' }}>— Mauro &amp; Oliwier</div>
           <div style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', gap: '12px', width: isMobile ? '100%' : 'auto', maxWidth: isMobile ? '320px' : 'none' }}>
             <a href="/method" style={{ background: '#2B5EA7', color: '#ffffff', fontFamily: 'var(--font-inter)', fontSize: '11px', letterSpacing: '0.12em', textTransform: 'uppercase' as const, padding: '15px 36px', textDecoration: 'none', fontWeight: '700', textAlign: 'center' as const, borderRadius: '4px' }}
               onMouseEnter={e => e.currentTarget.style.background = '#1a4a8f'}
@@ -260,14 +281,14 @@ export default function Home() {
             <a href="/discovery" style={{ background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.35)', color: '#ffffff', fontFamily: 'var(--font-inter)', fontSize: '11px', letterSpacing: '0.12em', textTransform: 'uppercase' as const, padding: '14px 32px', textDecoration: 'none', textAlign: 'center' as const, borderRadius: '4px' }}
               onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.15)'}
               onMouseLeave={e => e.currentTarget.style.background = 'rgba(255,255,255,0.08)'}
-            >My Story</a>
+            >Meet the Mentors</a>
           </div>
         </div>
         <div style={{ position: 'absolute', bottom: isMobile ? '32px' : '48px', left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: isMobile ? '32px' : '80px', zIndex: 2, width: isMobile ? '100%' : 'auto', justifyContent: 'center', padding: isMobile ? '0 16px' : '0' }}>
-          {[['$100K+', 'Certified Payouts'], ['25', 'Age of Founder'], ['3+', 'Years in Market']].map(([val, lbl]) => (
+          {[['$150K+', 'Certified Payouts'], ['2', 'Mentors · 2 Approaches'], ['3+', 'Years in Market']].map(([val, lbl]) => (
             <div key={lbl} style={{ textAlign: 'center' }}>
               <div style={{ fontFamily: 'var(--font-playfair)', fontSize: isMobile ? '24px' : '34px', fontWeight: '600', color: '#ffffff', lineHeight: 1 }}>{val}</div>
-              <div style={{ fontFamily: 'var(--font-inter)', fontSize: '8px', letterSpacing: '0.12em', textTransform: 'uppercase' as const, color: 'rgba(255,255,255,0.4)', marginTop: '6px' }}>{lbl}</div>
+              <div style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', fontWeight: 600, letterSpacing: '0.12em', textTransform: 'uppercase' as const, color: 'rgba(255,255,255,0.7)', marginTop: '8px' }}>{lbl}</div>
             </div>
           ))}
         </div>
@@ -277,15 +298,13 @@ export default function Home() {
       <section style={{ background: bg }}>
         <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', minHeight: isMobile ? 'auto' : '600px' }}>
           <div style={{ background: '#0d1929', display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: isMobile ? '260px' : '600px', position: 'relative', overflow: 'hidden', order: isMobile ? -1 : 0 }}>
-            <div style={{ textAlign: 'center' as const }}>
-              <div style={{ width: '56px', height: '56px', border: '1.5px solid rgba(122,174,232,0.25)', borderRadius: '50%', margin: '0 auto 10px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <div style={{ fontFamily: 'var(--font-playfair)', fontSize: '22px', color: 'rgba(122,174,232,0.35)' }}>M</div>
-              </div>
-              <div style={{ fontFamily: 'var(--font-inter)', fontSize: '8px', letterSpacing: '0.12em', color: 'rgba(255,255,255,0.15)', textTransform: 'uppercase' as const }}>Photo coming July</div>
+            <BrandVisual id="bv-what" />
+            <div style={{ position: 'absolute', top: '28px', left: '28px', fontFamily: 'var(--font-playfair)', fontSize: isMobile ? '20px' : '26px', fontWeight: 700, color: '#ffffff', lineHeight: 1.2 }}>
+              Two approaches.<br /><span style={{ color: '#7aaee8', fontStyle: 'italic' }}>One standard.</span>
             </div>
             <div style={{ position: 'absolute', bottom: '20px', right: '20px', background: 'rgba(255,255,255,0.95)', borderRadius: '10px', padding: '10px 16px', boxShadow: '0 4px 20px rgba(0,0,0,0.15)' }}>
-              <div style={{ fontFamily: 'var(--font-inter)', fontSize: '8px', letterSpacing: '0.1em', color: '#8a8070', textTransform: 'uppercase' as const, marginBottom: '2px' }}>Founder · Age 25</div>
-              <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', fontWeight: '700', color: '#1a1a1a' }}>Real-time Insights</div>
+              <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', letterSpacing: '0.1em', color: '#8a8070', textTransform: 'uppercase' as const, marginBottom: '2px' }}>Co-founders · Mauro &amp; Oliwier</div>
+              <div style={{ fontFamily: 'var(--font-playfair)', fontSize: '15px', fontWeight: '700', color: '#1a1a1a' }}>$150K+ certified payouts</div>
             </div>
           </div>
           <div style={{ padding: isMobile ? '48px 24px' : '80px', display: 'flex', flexDirection: 'column' as const, justifyContent: 'center' }}>
@@ -293,7 +312,7 @@ export default function Home() {
               What <span style={{ color: '#2B5EA7' }}>Flow Capitals</span> does.
             </h2>
             <p style={{ fontFamily: 'var(--font-inter)', fontSize: '15px', color: '#3a3a3a', lineHeight: '1.8', marginBottom: '16px' }}>
-              Flow Capitals is built by a <strong>trader who spent years failing, studying, and refining</strong> — until a repeatable system emerged. Now that system is yours.
+              Flow Capitals is founded by <strong>two traders who spent years failing, studying and refining</strong> until a repeatable system emerged. Mauro came up with the idea; Oliwier was there from the very beginning as co-founder. Mauro teaches <strong>quant trading for prop firms</strong>, Oliwier teaches <strong>ICT</strong>. Both approaches are yours.
             </p>
             <p style={{ fontFamily: 'var(--font-inter)', fontSize: '15px', color: '#6a6a7a', lineHeight: '1.8', marginBottom: '12px' }}>
               You learn to trade <strong style={{ color: '#0d1929' }}>beyond the chart</strong>.<br />Not just what you see — but how you deal with it.
@@ -303,9 +322,9 @@ export default function Home() {
             </p>
             <div style={{ borderLeft: '3px solid #2B5EA7', paddingLeft: '20px' }}>
               <p style={{ fontFamily: 'var(--font-playfair)', fontStyle: 'italic', fontSize: '16px', fontWeight: '600', color: '#0d1929', lineHeight: '1.7', margin: 0 }}>
-                &ldquo;The blueprint I wish existed when I started. Now it is yours.&rdquo;
+                &ldquo;The blueprint we wish existed when we started. Now it is yours.&rdquo;
               </p>
-              <div style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', color: '#8a8a9a', marginTop: '8px', letterSpacing: '0.08em' }}>— Mauro, Founder of Flow Capitals</div>
+              <div style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', color: '#8a8a9a', marginTop: '8px', letterSpacing: '0.08em' }}>— Mauro &amp; Oliwier, Co-founders</div>
             </div>
           </div>
         </div>
@@ -324,7 +343,7 @@ export default function Home() {
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, 1fr)', gap: isMobile ? '40px' : '48px', marginBottom: '48px' }}>
             {[
-              { num: '01', label: 'LIVE', items: [['Weekly', 'live trading sessions'], ['Analysis', 'with your mentors'], ['Sunday', 'market preparation call']] },
+              { num: '01', label: 'LIVE', items: [['Weekly', 'live trading sessions'], ['Analysis', 'with your mentors'], ['Market prep', 'call before the trading week']] },
               { num: '02', label: 'MENTORSHIP', items: [['Discipline', 'and mindset coaching'], ['Feedback', 'on every trade you log'], ['Decisions', 'made under real pressure']] },
               { num: '03', label: 'COMMUNITY', items: [['Active', 'traders community'], ['Focus', 'on personal growth'], ['Network', 'that pushes you forward']] },
             ].map(col => (
@@ -335,7 +354,7 @@ export default function Home() {
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column' as const, gap: '14px' }}>
                   {col.items.map(([bold, rest]) => (
-                    <div key={bold} style={{ borderLeft: '2px solid #2B5EA7', paddingLeft: '14px' }}>
+                    <div key={`${bold}-${rest}`} style={{ borderLeft: '2px solid #2B5EA7', paddingLeft: '14px' }}>
                       <span style={{ fontFamily: 'var(--font-inter)', fontSize: '14px', fontWeight: '700', color: '#2B5EA7' }}>{bold}</span>
                       <span style={{ fontFamily: 'var(--font-inter)', fontSize: '14px', color: '#3a3a4a' }}> {rest}</span>
                     </div>
@@ -355,12 +374,11 @@ export default function Home() {
         <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: isMobile ? '48px' : '80px', alignItems: 'center' }}>
           <div>
             <h2 style={{ fontFamily: 'var(--font-playfair)', fontSize: isMobile ? '32px' : '46px', fontWeight: '700', color: '#0d1929', lineHeight: 1.2, marginBottom: '4px' }}>This is not for people who</h2>
-            <div style={{ marginBottom: '4px' }}>
-              <span style={{ fontFamily: 'var(--font-playfair)', fontSize: isMobile ? '32px' : '46px', fontWeight: '700', textDecoration: 'line-through', color: 'rgba(13,25,41,0.22)', lineHeight: 1.3 }}>shortcuts</span>
-              {'  '}
-              <span style={{ fontFamily: 'var(--font-playfair)', fontSize: isMobile ? '32px' : '46px', fontWeight: '700', textDecoration: 'line-through', color: 'rgba(13,25,41,0.18)', lineHeight: 1.3 }}>excuses</span>
+            <div style={{ display: 'flex', flexWrap: 'wrap' as const, columnGap: isMobile ? '16px' : '24px', rowGap: '2px', marginBottom: '8px' }}>
+              {['shortcuts,', 'excuses,', 'overnight wins'].map(w => (
+                <span key={w} style={{ fontFamily: 'var(--font-playfair)', fontSize: isMobile ? '32px' : '46px', fontWeight: '700', textDecoration: 'line-through', textDecorationThickness: '2px', color: 'rgba(13,25,41,0.28)', lineHeight: 1.25, whiteSpace: 'nowrap' as const }}>{w}</span>
+              ))}
             </div>
-            <div style={{ fontFamily: 'var(--font-playfair)', fontSize: isMobile ? '32px' : '46px', fontWeight: '700', color: 'rgba(13,25,41,0.18)', textDecoration: 'line-through', lineHeight: 1.3, marginBottom: '8px' }}>overnight wins</div>
             <div style={{ fontFamily: 'var(--font-playfair)', fontSize: isMobile ? '28px' : '40px', fontWeight: '700', color: '#0d1929', lineHeight: 1.3, marginBottom: '36px' }}>
               seek. But for those who take <span style={{ color: '#2B5EA7' }}>full responsibility.</span>
             </div>
@@ -368,20 +386,20 @@ export default function Home() {
               {[['Timing', 'Knowing when'], ['Risk', 'Deploying it wisely'], ['Patience', 'Waiting for the setup'], ['Discipline', 'Staying in control']].map(([title, sub]) => (
                 <div key={title}>
                   <div style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', fontWeight: '700', color: '#0d1929', marginBottom: '2px' }}>{title}</div>
-                  <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: '#8a8a9a' }}>{sub}</div>
+                  <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: '#5f6470' }}>{sub}</div>
                 </div>
               ))}
             </div>
           </div>
           <div style={{ background: '#ffffff', borderRadius: '20px', overflow: 'hidden', boxShadow: '0 4px 40px rgba(43,94,167,0.1)' }}>
-            <div style={{ background: '#0d1929', height: isMobile ? '160px' : '220px', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
-              <div style={{ fontFamily: 'var(--font-inter)', fontSize: '8px', letterSpacing: '0.12em', color: 'rgba(255,255,255,0.15)', textTransform: 'uppercase' as const }}>Photo coming July 2026</div>
+            <div style={{ background: '#0d1929', height: isMobile ? '160px' : '220px', position: 'relative', overflow: 'hidden' }}>
+              <BrandVisual id="bv-proof" />
               <div style={{ position: 'absolute', bottom: '16px', left: '16px', background: 'rgba(43,94,167,0.9)', borderRadius: '8px', padding: '6px 12px' }}>
                 <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', fontWeight: '700', color: '#ffffff', letterSpacing: '0.06em' }}>● FLOW CAPITALS</div>
               </div>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', padding: '24px', gap: '8px' }}>
-              {[['$100K+', 'Certified payouts'], ['25', 'Age of founder'], ['3+', 'Years active']].map(([val, lbl]) => (
+              {[['$150K+', 'Certified payouts'], ['2', 'Mentors'], ['3+', 'Years active']].map(([val, lbl]) => (
                 <div key={lbl} style={{ textAlign: 'center' as const, padding: '12px 0' }}>
                   <div style={{ fontFamily: 'var(--font-playfair)', fontSize: isMobile ? '20px' : '24px', fontWeight: '700', color: '#0d1929', lineHeight: 1, marginBottom: '4px' }}>{val}</div>
                   <div style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', color: '#8a8a9a' }}>{lbl}</div>

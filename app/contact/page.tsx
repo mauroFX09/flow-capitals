@@ -102,7 +102,7 @@ export default function Contact() {
                 <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '12px', marginBottom: '14px' }}>
                   <div>
                     <label style={{ display: 'block', fontFamily: 'var(--font-inter)', fontSize: '9px', color: '#8a8070', letterSpacing: '0.1em', textTransform: 'uppercase' as const, marginBottom: '6px' }}>Your Name</label>
-                    <input type="text" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Mauro Steenhoudt"
+                    <input type="text" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Your full name"
                       style={{ width: '100%', background: '#F5F2EC', border: '0.5px solid rgba(26,26,26,0.1)', borderRadius: '8px', padding: '11px 14px', fontFamily: 'var(--font-inter)', fontSize: '13px', color: '#1a1a1a', outline: 'none', transition: 'border-color 0.2s', boxSizing: 'border-box' as const }}
                       onFocus={e => e.target.style.borderColor = '#2B5EA7'}
                       onBlur={e => e.target.style.borderColor = 'rgba(26,26,26,0.1)'}

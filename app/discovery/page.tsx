@@ -37,7 +37,7 @@ export default function Discovery() {
           <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: isMobile ? '40px' : '80px', alignItems: 'start' }}>
             <div>
               <div style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', color: '#2B5EA7', letterSpacing: '0.18em', textTransform: 'uppercase' as const, marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <div style={{ width: '28px', height: '1px', background: '#2B5EA7' }} />The Founder
+                <div style={{ width: '28px', height: '1px', background: '#2B5EA7' }} />How it started
               </div>
               <h2 style={{ fontFamily: 'var(--font-playfair)', fontSize: isMobile ? '32px' : '44px', fontWeight: '700', lineHeight: '1.05', letterSpacing: '-1.5px', color: '#1a1a1a', marginBottom: '0' }}>
                 Built from failure.<br /><span style={{ color: '#2B5EA7', fontStyle: 'italic' }}>Proven by results.</span>
@@ -46,7 +46,7 @@ export default function Discovery() {
               <div style={{ width: '100%', height: isMobile ? '220px' : '340px', background: 'rgba(43,94,167,0.04)', border: '1px solid rgba(43,94,167,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '24px' }}>
                 <div style={{ textAlign: 'center' }}>
                   <div style={{ fontFamily: 'var(--font-playfair)', fontStyle: 'italic', fontSize: '15px', color: '#8a8070', marginBottom: '8px' }}>Photo coming soon</div>
-                  <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: '#c8c0b0', letterSpacing: '0.1em' }}>FOUNDER · FLOW CAPITALS</div>
+                  <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: '#c8c0b0', letterSpacing: '0.1em' }}>MAURO &amp; OLIWIER · FLOW CAPITALS</div>
                 </div>
               </div>
               <div style={{ padding: '20px 24px', background: '#ffffff', borderLeft: '3px solid #2B5EA7' }}>
@@ -85,8 +85,8 @@ export default function Discovery() {
             { year: '2022', title: 'First investment', desc: 'Went back to work and saved. Invested the first €5,000+ into trading education. The strategy never clicked — but the foundation of risk management and journaling was laid.', milestone: false },
             { year: '2023', title: '€15,000 spent. Still searching.', desc: 'Total invested in mentors and programs exceeded €15,000. Found ICT on YouTube. Studied it with the intensity of a university student. The missing piece was finally found.', milestone: false },
             { year: '2023', title: 'The expensive lesson', desc: 'Built a personalised strategy and moved to live capital too soon. Lost everything. Back to working for a boss. Saved again. But this time, the blueprint existed.', milestone: false },
-            { year: '2024', title: 'Flow Capitals founded.', desc: 'Returned with patience. Followed the blueprint exactly. Consistent payouts. Multiple funded accounts. A verified track record. Flow Capitals was launched to give every serious trader the path I had to build alone.', milestone: true },
-            { year: '2025', title: 'First members. First payouts.', desc: 'The first students joined the blueprint. Oliwier Kowal — the very first student to master the strategy — was promoted to mentor and became a partner in the mission.', milestone: false },
+            { year: '2024', title: 'Flow Capitals founded.', desc: 'Returned with patience. Followed the blueprint exactly. Consistent payouts. Multiple funded accounts. A verified track record. I came up with the idea for Flow Capitals, and Oliwier Kowal was there from the very beginning as co-founder. Together we launched it to give every serious trader the path we had to build alone.', milestone: true },
+            { year: '2025', title: 'First members. First payouts.', desc: 'The first students joined the blueprint. Mauro and Oliwier began mentoring members side by side, each with his own approach.', milestone: false },
             { year: '2026', title: 'The community grows.', desc: 'Flow Capitals continues to grow — more members, more payouts, more proof. The platform you are on right now is the result of every lesson learned since 2021.', milestone: true },
           ].map((item, i, arr) => (
             <div key={i} style={{ display: 'flex', gap: isMobile ? '20px' : '28px' }}>
@@ -117,8 +117,8 @@ export default function Discovery() {
 
           <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(2, 1fr)', gap: '2px', background: 'rgba(26,26,26,0.06)' }}>
             {[
-              { name: 'Mauro Steenhoudt', role: 'Founder & Head Mentor', desc: "Dropped out of business school, spent €15K on trading education that didn't work, found his own path through ICT and years of obsessive study. Built Flow Capitals so no one else has to pay that price.", quote: 'The blueprint cost me everything. Now it costs you nothing compared to what I paid.' },
-              { name: 'Oliwier Kowal', role: 'Mentor & Partner', desc: 'The first Flow Capitals student. Mastered the strategy and became a partner. Oliwier brings a methodical and analytical approach to mentorship — breaking down complex concepts into clear, actionable frameworks.', quote: 'Consistency is not a talent. It is a system. We teach you the system.' },
+              { name: 'Mauro Steenhoudt', role: 'Co-founder · Quant trading for props', desc: "Dropped out of business school, spent €15K on trading education that didn't work, found his own path through ICT and years of obsessive study. Came up with the idea for Flow Capitals so no one else has to pay that price.", quote: 'The blueprint cost me everything. Now it costs you nothing compared to what I paid.' },
+              { name: 'Oliwier Kowal', role: 'Co-founder · ICT trading', desc: 'Co-founder of Flow Capitals, there from the very beginning. Teaches the ICT approach. Oliwier brings a methodical and analytical approach to mentorship — breaking down complex concepts into clear, actionable frameworks.', quote: 'Consistency is not a talent. It is a system. We teach you the system.' },
             ].map((member) => (
               <div key={member.name} style={{ background: '#ffffff', padding: isMobile ? '32px 24px' : '44px 40px' }}>
                 <div style={{ width: '80px', height: '80px', borderRadius: '50%', background: '#0d1e36', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '20px' }}>
@@ -143,7 +143,7 @@ export default function Discovery() {
             <div style={{ width: '28px', height: '1px', background: '#2B5EA7' }} />What We Are
           </div>
           <h2 style={{ fontFamily: 'var(--font-playfair)', fontSize: isMobile ? '32px' : '44px', fontWeight: '700', color: '#1a1a1a', marginBottom: '0', letterSpacing: '-1px', maxWidth: '700px', lineHeight: '1.1' }}>
-            The trading education<br /><span style={{ color: '#2B5EA7', fontStyle: 'italic' }}>I wish existed at 22.</span>
+            The trading education<br /><span style={{ color: '#2B5EA7', fontStyle: 'italic' }}>we wish existed when we started.</span>
           </h2>
           <div style={{ width: '40px', height: '3px', background: '#2B5EA7', margin: '24px 0 40px' }} />
 
@@ -153,7 +153,7 @@ export default function Discovery() {
               { num: 'II', title: 'Psychology first', desc: 'The strategy is 30% of the game. Psychology is 70%. We spend as much time on the mind as on the chart — because that is where trading is won or lost.' },
               { num: 'III', title: 'Journal-driven', desc: 'Every member tracks every trade. Performance is measured by data, not feelings. This is how you find your edge and keep it.' },
               { num: 'IV', title: 'Real mentorship', desc: 'Premium members get a real human being in their corner every week. Not a bot, not a pre-recorded course. A mentor who has done it and is still doing it.' },
-              { num: 'V', title: 'Proof, not promises', desc: '$100K+ in certified payouts from real members. Every payout posted publicly. We do not ask you to trust us — we show you the results.' },
+              { num: 'V', title: 'Proof, not promises', desc: '$150K+ in certified payouts from real members. Every payout posted publicly. We do not ask you to trust us — we show you the results.' },
               { num: 'VI', title: 'The flow state', desc: 'Flow Capitals is named for the state where performance becomes effortless. That is what we are building toward — not a winning trade, but a way of trading.' },
             ].map((item) => (
               <div key={item.title}
