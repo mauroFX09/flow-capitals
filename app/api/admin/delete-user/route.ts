@@ -1,31 +1,14 @@
-import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
-import * as jose from 'jose'
-
-const supabaseAdmin = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_KEY!
-)
-
-const JWKS = jose.createRemoteJWKSet(
-  new URL(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/.well-known/jwks.json`)
-)
-
-async function isAdmin(request: Request) {
-  const token = request.headers.get('Authorization')?.replace('Bearer ', '')
-  if (!token) return false
-  try {
-    const { payload } = await jose.jwtVerify(token, JWKS)
-    return payload.email === 'mauro.steenhoudt@gmail.com'
-  } catch {
-    return false
-  }
-}
+import { getAdmin, supabaseAdmin, unauthorized } from '@/lib/server'
 
 export async function DELETE(request: Request) {
-  if (!await isAdmin(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const admin = await getAdmin(request)
+  if (!admin) return unauthorized()
   const { memberId } = await request.json()
-  await supabaseAdmin.auth.admin.deleteUser(memberId)
+  if (!memberId) return NextResponse.json({ error: 'Missing memberId' }, { status: 400 })
+  if (memberId === admin.user.id) return NextResponse.json({ error: 'You cannot delete your own account' }, { status: 400 })
+  const { error } = await supabaseAdmin.auth.admin.deleteUser(memberId)
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   await supabaseAdmin.from('profiles').delete().eq('id', memberId)
   return NextResponse.json({ success: true })
 }

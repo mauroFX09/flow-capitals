@@ -1,62 +1,50 @@
-import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
-import * as jose from 'jose'
 import { Resend } from 'resend'
+import { EMAIL_FROM, SITE_URL, escapeHtml, findUserByEmail, generatePassword, getAdmin, supabaseAdmin, unauthorized } from '@/lib/server'
 
 const resend = new Resend(process.env.RESEND_API_KEY)
 
-const supabaseAdmin = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_KEY!
-)
-
-const JWKS = jose.createRemoteJWKSet(
-  new URL(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/.well-known/jwks.json`)
-)
-
-async function isAdmin(request: Request) {
-  const token = request.headers.get('Authorization')?.replace('Bearer ', '')
-  if (!token) return false
-  try {
-    const { payload } = await jose.jwtVerify(token, JWKS)
-    return payload.email === 'mauro.steenhoudt@gmail.com'
-  } catch {
-    return false
-  }
-}
-
 export async function POST(request: Request) {
-  if (!await isAdmin(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!await getAdmin(request)) return unauthorized()
   const { email } = await request.json()
-  const newPassword = `FC${Math.random().toString(36).slice(2, 8).toUpperCase()}!`
-  const { data: existing } = await supabaseAdmin.auth.admin.listUsers()
-  const target = existing?.users.find(u => u.email === email)
+  if (!email) return NextResponse.json({ error: 'Missing email' }, { status: 400 })
+
+  let target
+  try {
+    target = await findUserByEmail(email)
+  } catch (e: any) {
+    return NextResponse.json({ error: e.message }, { status: 500 })
+  }
   if (!target) return NextResponse.json({ error: 'User not found' }, { status: 404 })
-  await supabaseAdmin.auth.admin.updateUserById(target.id, { password: newPassword })
+
+  const newPassword = generatePassword()
+  const { error } = await supabaseAdmin.auth.admin.updateUserById(target.id, { password: newPassword })
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
   const { data: profile } = await supabaseAdmin.from('profiles').select('full_name').eq('id', target.id).single()
 
-  await resend.emails.send({
-    from: 'Flow Capitals <onboarding@resend.dev>',
-    to: email,
+  const { error: emailError } = await resend.emails.send({
+    from: EMAIL_FROM,
+    to: target.email!,
     subject: 'Your password has been reset',
     html: `
       <div style="font-family: Inter, sans-serif; max-width: 560px; margin: 0 auto; padding: 40px 24px;">
         <span style="font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: #2B5EA7;">Flow Capitals</span>
         <h1 style="font-size: 22px; font-weight: 700; color: #1a1a1a; margin: 16px 0;">Password Reset</h1>
-        <p style="font-size: 15px; color: #555; line-height: 1.7;">Hi ${profile?.full_name ?? ''},</p>
+        <p style="font-size: 15px; color: #555; line-height: 1.7;">Hi ${escapeHtml(profile?.full_name ?? '')},</p>
         <p style="font-size: 15px; color: #555; line-height: 1.7;">Your password has been reset. Here are your new login details:</p>
         <div style="background: #f7f7f7; border-radius: 10px; padding: 16px 20px; margin: 24px 0;">
           <p style="margin: 0; font-size: 13px; color: #888;">Email</p>
-          <p style="margin: 4px 0 12px; font-size: 15px; font-weight: 600; color: #1a1a1a;">${email}</p>
-          <p style="margin: 0; font-size: 13px; color: #888;">New Password</p>
-          <p style="margin: 4px 0 0; font-size: 15px; font-weight: 600; color: #1a1a1a;">${newPassword}</p>
+          <p style="margin: 4px 0 12px; font-size: 15px; font-weight: 600; color: #1a1a1a;">${escapeHtml(target.email)}</p>
+          <p style="margin: 0; font-size: 13px; color: #888;">Temporary password</p>
+          <p style="margin: 4px 0 0; font-size: 15px; font-weight: 600; color: #1a1a1a;">${escapeHtml(newPassword)}</p>
         </div>
-        <a href="https://flow-capitals.vercel.app/login" style="display: inline-block; background: #2B5EA7; color: #fff; padding: 12px 24px; border-radius: 10px; text-decoration: none; font-size: 14px; font-weight: 600;">Login Now →</a>
+        <p style="font-size: 13px; color: #555; line-height: 1.7;">Please change this password under Profile after you log in.</p>
+        <a href="${SITE_URL}/login" style="display: inline-block; background: #2B5EA7; color: #fff; padding: 12px 24px; border-radius: 10px; text-decoration: none; font-size: 14px; font-weight: 600;">Login Now →</a>
         <p style="font-size: 11px; color: #aaa; margin-top: 40px;">Flow Capitals · If you didn't request this, contact us immediately.</p>
       </div>
     `,
   })
 
-  return NextResponse.json({ newPassword })
+  return NextResponse.json({ newPassword, emailSent: !emailError, emailError: emailError?.message })
 }

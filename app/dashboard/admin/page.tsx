@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation'
 import { useDarkMode } from '@/lib/hooks'
 import { getTheme } from '@/lib/styles'
 
-const ADMIN_EMAIL = 'mauro.steenhoudt@gmail.com'
 const DAY_LABELS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
 type Member = {
@@ -122,7 +121,9 @@ export default function AdminPage() {
 
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (!session || session.user.email !== ADMIN_EMAIL) { router.push('/dashboard'); return }
+      if (!session) { router.push('/login'); return }
+      const { data: me } = await supabase.from('profiles').select('role').eq('id', session.user.id).single()
+      if (me?.role !== 'admin') { router.push('/dashboard'); return }
       setAuthorized(true)
       supabase.auth.startAutoRefresh()
       loadMembers()
@@ -233,7 +234,15 @@ export default function AdminPage() {
   }
 
   async function changeRole(memberId: string, newRole: string) {
-    await supabase.from('profiles').update({ role: newRole }).eq('id', memberId)
+    const res = await fetch('/api/admin/set-role', {
+      method: 'POST',
+      headers: await authHeaders(),
+      body: JSON.stringify({ memberId, role: newRole }),
+    })
+    if (!res.ok) {
+      const { error } = await res.json().catch(() => ({ error: 'Could not change role' }))
+      setMemberError(error || 'Could not change role')
+    }
     loadMembers()
     loadStats()
   }
@@ -393,8 +402,8 @@ export default function AdminPage() {
     if (urlError) { console.error('Upload URL error:', urlError); setUploading(false); return }
     const { error } = await supabase.storage.from('course-videos').uploadToSignedUrl(path, token, file)
     if (error) { console.error('Upload error:', error.message); setUploading(false); return }
-    const { data } = supabase.storage.from('course-videos').getPublicUrl(path)
-    setForm(f => ({ ...f, video_url: data.publicUrl }))
+    // The bucket is private: store only the file path. Members get a short-lived link from /api/lesson-video.
+    setForm(f => ({ ...f, video_url: path }))
     setUploading(false)
   }
 

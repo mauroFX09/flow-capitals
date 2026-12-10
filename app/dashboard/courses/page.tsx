@@ -56,6 +56,35 @@ function CircleProgress({ pct, dark, color, size = 80 }: { pct: number; dark: bo
   )
 }
 
+// Plays a lesson video. The video bucket is private, so we ask the server for a short-lived link
+// (the server checks that the member is Premium first).
+function LessonVideo({ lessonId, isMobile }: { lessonId: string; isMobile: boolean }) {
+  const [src, setSrc] = useState<string | null>(null)
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
+      const res = await fetch(`/api/lesson-video?lessonId=${encodeURIComponent(lessonId)}`, {
+        headers: { Authorization: `Bearer ${session?.access_token ?? ''}` },
+      })
+      const body = await res.json().catch(() => ({}))
+      if (cancelled) return
+      if (res.ok && body.url) setSrc(body.url)
+      else setFailed(true)
+    })
+    return () => { cancelled = true }
+  }, [lessonId])
+
+  if (failed) return <p style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: '#dc3232', margin: 0 }}>This video could not be loaded.</p>
+  if (!src) return <p style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: '#8a8070', margin: 0 }}>Loading video…</p>
+  return (
+    <video controls controlsList="nodownload" style={{ width: '100%', borderRadius: '10px', maxHeight: isMobile ? '220px' : '480px', background: '#000000' }} src={src}>
+      Your browser does not support video playback.
+    </video>
+  )
+}
+
 export default function Courses() {
   const [dark, setDark] = useState(false)
   const [isMobile, setIsMobile] = useState(false)
@@ -66,6 +95,7 @@ export default function Courses() {
   const [expandedCourse, setExpandedCourse] = useState<string | null>(null)
   const [activeLesson, setActiveLesson] = useState<Lesson | null>(null)
   const [loading, setLoading] = useState(true)
+  const [isPremium, setIsPremium] = useState<boolean | null>(null)
 
   useEffect(() => {
     const saved = localStorage.getItem('fc-dark-mode')
@@ -87,6 +117,10 @@ export default function Courses() {
     supabase.auth.getSession().then(async ({ data: { session } }) => {
       if (!session) return
       setUserId(session.user.id)
+      const { data: me } = await supabase.from('profiles').select('role').eq('id', session.user.id).single()
+      const premium = me?.role === 'premium' || me?.role === 'admin'
+      setIsPremium(premium)
+      if (!premium) { setLoading(false); return }
       const [{ data: c }, { data: l }, { data: p }] = await Promise.all([
         supabase.from('courses').select('*').order('order_number'),
         supabase.from('lessons').select('*').order('order_number'),
@@ -126,6 +160,19 @@ export default function Courses() {
   const accent = dark ? '#7aaee8' : '#2B5EA7'
   const tableBorder = dark ? 'rgba(255,255,255,0.05)' : 'rgba(26,26,26,0.06)'
   const card = { background: cardBg, border: `0.5px solid ${cardBorder}`, borderRadius: '16px', boxShadow: cardShadow }
+
+  if (isPremium === false) {
+    return (
+      <div style={{ padding: isMobile ? '20px 16px' : '40px 48px', background: bg, minHeight: '100vh' }}>
+        <div style={{ ...card, padding: isMobile ? '28px 20px' : '48px', maxWidth: '560px' }}>
+          <div style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', color: accent, letterSpacing: '0.18em', textTransform: 'uppercase' as const, marginBottom: '12px' }}>Premium only</div>
+          <h1 style={{ fontFamily: 'var(--font-playfair)', fontSize: isMobile ? '24px' : '32px', fontWeight: '700', color: textPrimary, marginBottom: '12px' }}>Courses are part of Premium.</h1>
+          <p style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', color: textMuted, lineHeight: '1.7', marginBottom: '24px' }}>Upgrade your membership to unlock the full course library and every lesson video.</p>
+          <a href="/dashboard/upgrade" style={{ display: 'inline-block', background: accent, color: '#ffffff', padding: '12px 24px', borderRadius: '10px', textDecoration: 'none', fontFamily: 'var(--font-inter)', fontSize: '12px', fontWeight: '700' }}>See Premium →</a>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div style={{ padding: isMobile ? '20px 16px' : '40px 48px', background: bg, minHeight: '100vh' }}>
@@ -320,9 +367,7 @@ export default function Courses() {
                             {/* Video player */}
                             {isActive && lesson.video_url && (
                               <div style={{ padding: isMobile ? '0 16px 16px' : '0 28px 20px', background: dark ? 'rgba(0,0,0,0.2)' : 'rgba(0,0,0,0.02)' }}>
-                                <video controls style={{ width: '100%', borderRadius: '10px', maxHeight: isMobile ? '220px' : '480px', background: '#000000' }} src={lesson.video_url}>
-                                  Your browser does not support video playback.
-                                </video>
+                                <LessonVideo lessonId={lesson.id} isMobile={isMobile} />
                               </div>
                             )}
                           </div>

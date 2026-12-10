@@ -86,7 +86,7 @@ export default function Discovery() {
             { year: '2023', title: '€15,000 spent. Still searching.', desc: 'Total invested in mentors and programs exceeded €15,000. Found ICT on YouTube. Studied it with the intensity of a university student. The missing piece was finally found.', milestone: false },
             { year: '2023', title: 'The expensive lesson', desc: 'Built a personalised strategy and moved to live capital too soon. Lost everything. Back to working for a boss. Saved again. But this time, the blueprint existed.', milestone: false },
             { year: '2024', title: 'Flow Capitals founded.', desc: 'Returned with patience. Followed the blueprint exactly. Consistent payouts. Multiple funded accounts. A verified track record. Flow Capitals was launched to give every serious trader the path I had to build alone.', milestone: true },
-            { year: '2025', title: 'First members. First payouts.', desc: 'The first students joined the blueprint. Christian Arena and Oliwier Kowal — both students who mastered the strategy — were promoted to mentors and became partners in the mission.', milestone: false },
+            { year: '2025', title: 'First members. First payouts.', desc: 'The first students joined the blueprint. Oliwier Kowal — the very first student to master the strategy — was promoted to mentor and became a partner in the mission.', milestone: false },
             { year: '2026', title: 'The community grows.', desc: 'Flow Capitals continues to grow — more members, more payouts, more proof. The platform you are on right now is the result of every lesson learned since 2021.', milestone: true },
           ].map((item, i, arr) => (
             <div key={i} style={{ display: 'flex', gap: isMobile ? '20px' : '28px' }}>
@@ -111,15 +111,14 @@ export default function Discovery() {
             <div style={{ width: '28px', height: '1px', background: '#2B5EA7' }} />The Team
           </div>
           <h2 style={{ fontFamily: 'var(--font-playfair)', fontSize: isMobile ? '32px' : '44px', fontWeight: '700', color: '#1a1a1a', marginBottom: '0', letterSpacing: '-1px' }}>
-            Three traders.<br /><span style={{ color: '#2B5EA7', fontStyle: 'italic' }}>One blueprint.</span>
+            Two traders.<br /><span style={{ color: '#2B5EA7', fontStyle: 'italic' }}>One blueprint.</span>
           </h2>
           <div style={{ width: '40px', height: '3px', background: '#2B5EA7', margin: '24px 0 40px' }} />
 
-          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, 1fr)', gap: '2px', background: 'rgba(26,26,26,0.06)' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(2, 1fr)', gap: '2px', background: 'rgba(26,26,26,0.06)' }}>
             {[
               { name: 'Mauro Steenhoudt', role: 'Founder & Head Mentor', desc: "Dropped out of business school, spent €15K on trading education that didn't work, found his own path through ICT and years of obsessive study. Built Flow Capitals so no one else has to pay that price.", quote: 'The blueprint cost me everything. Now it costs you nothing compared to what I paid.' },
-              { name: 'Christian Arena', role: 'Mentor & Partner', desc: 'One of the first students to master the Flow Capitals strategy from the ground up. Promoted to mentor after proving consistent results. Now helps guide the next generation of traders through the same blueprint.', quote: "I was a student here first. That's exactly why I know how to guide you." },
-              { name: 'Oliwier Kowal', role: 'Mentor & Partner', desc: 'Started as a member, mastered the strategy, and became a partner. Oliwier brings a methodical and analytical approach to mentorship — breaking down complex concepts into clear, actionable frameworks.', quote: 'Consistency is not a talent. It is a system. We teach you the system.' },
+              { name: 'Oliwier Kowal', role: 'Mentor & Partner', desc: 'The first Flow Capitals student. Mastered the strategy and became a partner. Oliwier brings a methodical and analytical approach to mentorship — breaking down complex concepts into clear, actionable frameworks.', quote: 'Consistency is not a talent. It is a system. We teach you the system.' },
             ].map((member) => (
               <div key={member.name} style={{ background: '#ffffff', padding: isMobile ? '32px 24px' : '44px 40px' }}>
                 <div style={{ width: '80px', height: '80px', borderRadius: '50%', background: '#0d1e36', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '20px' }}>

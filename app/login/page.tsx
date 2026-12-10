@@ -21,35 +21,31 @@ export default function Login() {
   }, [])
 
   async function handleSubmit() {
-  setLoading(true)
-  setError('')
-  setMessage('')
+    setLoading(true)
+    setError('')
+    setMessage('')
 
-  const { error } = await supabase.auth.signInWithPassword({ email, password })
-  if (error) { setError(error.message); setLoading(false); return }
+    try {
+      const res = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password, deviceToken: localStorage.getItem('fc-session-token') }),
+      })
+      const result = await res.json()
+      if (!res.ok) { setError(result.error || 'Login failed'); setLoading(false); return }
 
-  const { data: { session } } = await supabase.auth.getSession()
-  if (session) {
-    const { data: profile } = await supabase.from('profiles').select('active_session_token').eq('id', session.user.id).single()
-    const storedToken = localStorage.getItem('fc-session-token')
-
-    if (profile?.active_session_token && profile.active_session_token !== storedToken) {
-      // Already logged in on another device — block this login
-      await supabase.auth.signOut()
-      setError('This account is already active on another device. Contact Mauro to get access on this device.')
+      if (result.deviceToken) localStorage.setItem('fc-session-token', result.deviceToken)
+      const { error } = await supabase.auth.setSession({ access_token: result.access_token, refresh_token: result.refresh_token })
+      if (error) { setError(error.message); setLoading(false); return }
+    } catch {
+      setError('Could not reach the server. Check your connection and try again.')
       setLoading(false)
       return
     }
 
-    // First login or same device — issue/reuse token
-    const token = profile?.active_session_token || crypto.randomUUID()
-    localStorage.setItem('fc-session-token', token)
-    await supabase.from('profiles').update({ active_session_token: token }).eq('id', session.user.id)
+    router.push('/dashboard')
+    setLoading(false)
   }
-
-  router.push('/dashboard')
-  setLoading(false)
-}
 
   return (
     <div style={{ display: 'flex', minHeight: '100vh', fontFamily: 'var(--font-inter)', flexDirection: isMobile ? 'column' : 'row' }}>
@@ -79,7 +75,7 @@ export default function Login() {
           </div>
 
           <div style={{ display: 'flex', gap: '40px', position: 'relative' }}>
-            {[{ value: '47+', label: 'Active Members' }, { value: '€200K', label: 'Max Funded Capital' }, { value: '3+', label: 'Years of Research' }].map(stat => (
+            {[{ value: '7', label: 'Stage Roadmap' }, { value: '€200K', label: 'Max Funded Capital' }, { value: '3+', label: 'Years of Research' }].map(stat => (
               <div key={stat.label}>
                 <div style={{ fontFamily: 'var(--font-playfair)', fontSize: '22px', fontWeight: '700', color: '#ffffff', marginBottom: '2px' }}>{stat.value}</div>
                 <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: 'rgba(255,255,255,0.35)', letterSpacing: '0.08em', textTransform: 'uppercase' as const }}>{stat.label}</div>

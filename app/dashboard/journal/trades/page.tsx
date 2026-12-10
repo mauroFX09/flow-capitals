@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
+import PrivateImage, { screenshotPath } from '@/components/PrivateImage'
 import { useIncognito } from '@/lib/hooks'
 
 interface Trade {
@@ -131,7 +132,7 @@ function TradeModal({ trade, dark, onClose, onEdit, onDelete }: {
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                 {trade.screenshots.map((url, i) => (
                   <div key={i} onClick={() => setLightboxUrl(url)} style={{ cursor: 'zoom-in', borderRadius: '8px', overflow: 'hidden', border: `0.5px solid ${cardBorder}`, width: '110px', height: '78px', flexShrink: 0 }}>
-                    <img src={url} alt={`screenshot ${i + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                    <PrivateImage url={url} alt={`screenshot ${i + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
                   </div>
                 ))}
               </div>
@@ -155,7 +156,7 @@ function TradeModal({ trade, dark, onClose, onEdit, onDelete }: {
       </div>
       {lightboxUrl && (
         <div onClick={() => setLightboxUrl(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.92)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px', cursor: 'zoom-out' }}>
-          <img src={lightboxUrl} alt="screenshot" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', borderRadius: '8px' }} />
+          <PrivateImage url={lightboxUrl} alt="screenshot" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', borderRadius: '8px' }} />
           <button onClick={() => setLightboxUrl(null)} style={{ position: 'absolute', top: '20px', right: '24px', background: 'none', border: 'none', color: '#fff', fontSize: '28px', cursor: 'pointer', lineHeight: 1, opacity: 0.7 }}>×</button>
         </div>
       )}
@@ -310,7 +311,7 @@ function TradeForm({ dark, editingTrade, onSave, onCancel, uploadScreenshot, del
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
           {screenshots.map((url, i) => (
             <div key={i} style={{ position: 'relative', width: '90px', height: '65px', borderRadius: '8px', overflow: 'hidden', border: `0.5px solid ${cardBorder}` }}>
-              <img src={url} alt={`screenshot ${i + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              <PrivateImage url={url} alt={`screenshot ${i + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
               <button type="button" onClick={() => removeScreenshot(i)} style={{ position: 'absolute', top: '3px', right: '3px', width: '18px', height: '18px', borderRadius: '50%', background: 'rgba(0,0,0,0.65)', border: 'none', color: '#fff', fontSize: '12px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1, padding: 0 }}>×</button>
             </div>
           ))}
@@ -384,7 +385,7 @@ export default function TradesPage() {
   }
 
   const deleteScreenshot = async (url: string) => {
-    const path = url.split('/trade-screenshots/')[1]
+    const path = screenshotPath(url)
     if (path) await supabase.storage.from('trade-screenshots').remove([path])
   }
 

@@ -1,31 +1,11 @@
-import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
-import * as jose from 'jose'
-
-const supabaseAdmin = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_KEY!
-)
-
-const JWKS = jose.createRemoteJWKSet(
-  new URL(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/.well-known/jwks.json`)
-)
-
-async function isAdmin(request: Request) {
-  const token = request.headers.get('Authorization')?.replace('Bearer ', '')
-  if (!token) return false
-  try {
-    const { payload } = await jose.jwtVerify(token, JWKS)
-    return payload.email === 'mauro.steenhoudt@gmail.com'
-  } catch {
-    return false
-  }
-}
+import { getAdmin, supabaseAdmin, unauthorized } from '@/lib/server'
 
 export async function POST(request: Request) {
-  if (!await isAdmin(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!await getAdmin(request)) return unauthorized()
   const { path } = await request.json()
+  if (!path || typeof path !== 'string' || path.includes('..')) return NextResponse.json({ error: 'Invalid path' }, { status: 400 })
   const { data, error } = await supabaseAdmin.storage.from('course-videos').createSignedUploadUrl(path)
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  return NextResponse.json({ signedUrl: data.signedUrl, token: data.token })
+  return NextResponse.json({ signedUrl: data.signedUrl, token: data.token, path: data.path })
 }
