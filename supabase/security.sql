@@ -169,3 +169,23 @@ create policy "prop_accounts_read" on public.prop_accounts for select to authent
 create policy "prop_accounts_write" on public.prop_accounts for all to authenticated
   using (user_id = auth.uid()) with check (user_id = auth.uid());
 revoke all on public.prop_accounts from anon;
+
+-- ── Schedule: start time + time zone, and one-off special dates (added 2026-12-10, additive) ──
+alter table public.weekly_schedule add column if not exists start_time text;
+alter table public.weekly_schedule add column if not exists timezone text default 'Europe/Brussels';
+create table if not exists public.schedule_overrides (
+  id uuid primary key default gen_random_uuid(),
+  date date not null unique,
+  session_type text not null default 'No Session',
+  description text,
+  start_time text,
+  timezone text default 'Europe/Brussels',
+  discord_url text,
+  created_at timestamptz not null default now()
+);
+alter table public.schedule_overrides enable row level security;
+drop policy if exists "overrides_read" on public.schedule_overrides;
+drop policy if exists "overrides_admin" on public.schedule_overrides;
+create policy "overrides_read" on public.schedule_overrides for select to authenticated using (true);
+create policy "overrides_admin" on public.schedule_overrides for all to authenticated using (public.is_admin()) with check (public.is_admin());
+revoke all on public.schedule_overrides from anon;

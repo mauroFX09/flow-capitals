@@ -5,8 +5,13 @@ import { useRouter } from 'next/navigation'
 import { useDarkMode } from '@/lib/hooks'
 import { getTheme } from '@/lib/styles'
 import { usd } from '@/lib/money'
+import { DAY_LABELS, DEFAULT_TIMEZONE, SESSION_TYPES, TIMEZONES, ScheduleOverride, ScheduleRow, isRestType, localDateKey } from '@/lib/schedule'
 
-const DAY_LABELS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+const BRAND = '#2B5EA7'
+const GREEN = '#22c55e'
+const AMBER = '#f59e0b'
+const RED = '#dc3232'
+const SLATE = '#64748b'
 
 type Member = {
   id: string
@@ -41,91 +46,122 @@ type WallPost = {
   amount: number
   caption: string | null
   is_public: boolean
+  post_type?: string | null
   created_at: string
 }
 
-type ScheduleRow = {
-  id: string
-  day: number
-  session_type: string
-  description: string
-  discord_url: string | null
-}
-
-type CreatedMember = {
-  full_name: string
-  email: string
-  password: string
-  role: string
-}
+type CreatedMember = { full_name: string; email: string; password: string; role: string }
 
 type Stats = {
   totalMembers: number
   premiumMembers: number
   standardMembers: number
+  adminMembers: number
   totalTrades: number
   totalWallPosts: number
+  privateWallPosts: number
 }
 
-// ── NEW: tracks which item is pending inline confirmation ──
-type PendingDelete = { type: 'member' | 'lesson' | 'wall'; id: string; name: string }
+type Pending = { type: 'member' | 'lesson' | 'wall' | 'password' | 'override'; id: string }
+type Tab = 'members' | 'content' | 'wall' | 'schedule'
+
+const EMPTY_OVERRIDE = { date: '', session_type: 'No Session', start_time: '', timezone: DEFAULT_TIMEZONE, description: '', discord_url: '' }
+
+// A readable temporary password, e.g. "Flow-7k3m-Q9xa"
+function makePassword() {
+  const chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+  const bytes = new Uint32Array(8)
+  crypto.getRandomValues(bytes)
+  const s = Array.from(bytes, b => chars[b % chars.length]).join('')
+  return `Flow-${s.slice(0, 4)}-${s.slice(4)}`
+}
+
+function trackName(track?: string | null) {
+  if (track === 'mauro') return "Mauro's approach"
+  if (track === 'oliwier') return "Oliwier's approach"
+  return 'Core curriculum'
+}
+
+function zoneShort(zone?: string | null) {
+  return (TIMEZONES.find(z => z.value === zone)?.label || zone || '').split(' (')[0]
+}
 
 export default function AdminPage() {
   const router = useRouter()
   const dark = useDarkMode()
   const [authorized, setAuthorized] = useState(false)
-  const [activeTab, setActiveTab] = useState<'members' | 'content' | 'wall' | 'schedule'>('members')
-
+  const [myId, setMyId] = useState('')
+  const [activeTab, setActiveTab] = useState<Tab>('members')
+  const [isMobile, setIsMobile] = useState(false)
+  const [pending, setPending] = useState<Pending | null>(null)
   const [stats, setStats] = useState<Stats | null>(null)
+
+  // Members
   const [members, setMembers] = useState<Member[]>([])
   const [membersLoading, setMembersLoading] = useState(true)
+  const [memberSearch, setMemberSearch] = useState('')
+  const [roleFilter, setRoleFilter] = useState<'all' | 'premium' | 'standard' | 'admin'>('all')
   const [showMemberForm, setShowMemberForm] = useState(false)
   const [savingMember, setSavingMember] = useState(false)
   const [createdMember, setCreatedMember] = useState<CreatedMember | null>(null)
   const [memberError, setMemberError] = useState('')
+  const [memberNotice, setMemberNotice] = useState('')
   const [copied, setCopied] = useState(false)
-  const [resetSuccess, setResetSuccess] = useState('')
-  const [memberForm, setMemberForm] = useState({ full_name: '', email: '', password: '', role: 'standard' as 'standard' | 'premium' })
+  const [memberForm, setMemberForm] = useState({ full_name: '', email: '', password: '', role: 'premium' as 'standard' | 'premium' })
 
-  // ── NEW ──
-  const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null)
-
+  // Content
   const [courses, setCourses] = useState<Course[]>([])
   const [lessons, setLessons] = useState<Lesson[]>([])
   const [contentLoading, setContentLoading] = useState(true)
   const [showLessonForm, setShowLessonForm] = useState(false)
-  const [saving, setSaving] = useState(false)
+  const [savingLesson, setSavingLesson] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const [uploadError, setUploadError] = useState('')
   const [editingLesson, setEditingLesson] = useState<Lesson | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const [form, setForm] = useState({ course_id: '', title: '', description: '', order_number: '1', video_url: '' })
 
+  // Wall
   const [wallPosts, setWallPosts] = useState<WallPost[]>([])
   const [wallLoading, setWallLoading] = useState(true)
-  const [wallFilter, setWallFilter] = useState('')
+  const [wallSearch, setWallSearch] = useState('')
+  const [wallFilter, setWallFilter] = useState<'all' | 'public' | 'hidden'>('all')
   const [profileNames, setProfileNames] = useState<Record<string, string>>({})
 
+  // Schedule
   const [schedule, setSchedule] = useState<ScheduleRow[]>([])
   const [scheduleLoading, setScheduleLoading] = useState(true)
-  const [scheduleSaving, setScheduleSaving] = useState<number | null>(null)
   const [scheduleEdits, setScheduleEdits] = useState<Record<number, Partial<ScheduleRow>>>({})
+  const [scheduleSaving, setScheduleSaving] = useState(false)
+  const [scheduleSaved, setScheduleSaved] = useState(false)
+  const [scheduleError, setScheduleError] = useState('')
+  const [overrides, setOverrides] = useState<ScheduleOverride[]>([])
+  const [overridesAvailable, setOverridesAvailable] = useState(true)
+  const [overrideForm, setOverrideForm] = useState(EMPTY_OVERRIDE)
+  const [overrideError, setOverrideError] = useState('')
+  const [savingOverride, setSavingOverride] = useState(false)
 
   const { bg, cardBg, cardBorder, cardShadow, textPrimary, textMuted, accent, inputBg, inputBorder, tableBorder } = getTheme(dark)
   const card = { background: cardBg, border: `0.5px solid ${cardBorder}`, borderRadius: '16px', boxShadow: cardShadow }
 
   async function authHeaders() {
     const { data: { session } } = await supabase.auth.getSession()
-    return {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${session?.access_token ?? ''}`,
-    }
+    return { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session?.access_token ?? ''}` }
   }
+
+  useEffect(() => {
+    const check = () => setIsMobile(window.innerWidth < 900)
+    check()
+    window.addEventListener('resize', check)
+    return () => window.removeEventListener('resize', check)
+  }, [])
 
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data: { session } }) => {
       if (!session) { router.push('/login'); return }
       const { data: me } = await supabase.from('profiles').select('role').eq('id', session.user.id).single()
       if (me?.role !== 'admin') { router.push('/dashboard'); return }
+      setMyId(session.user.id)
       setAuthorized(true)
       supabase.auth.startAutoRefresh()
       loadMembers()
@@ -134,21 +170,25 @@ export default function AdminPage() {
       loadWall()
       loadSchedule()
     })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // ── Loaders ──
   async function loadStats() {
-    const [{ data: profiles }, { count: trades }, { count: wallPostsCount }] = await Promise.all([
+    const [{ data: profiles }, { count: trades }, { data: wall }] = await Promise.all([
       supabase.from('profiles').select('role'),
       supabase.from('trades').select('*', { count: 'exact', head: true }),
-      supabase.from('wall_posts').select('*', { count: 'exact', head: true }),
+      supabase.from('wall_posts').select('is_public'),
     ])
     if (profiles) {
       setStats({
         totalMembers: profiles.length,
         premiumMembers: profiles.filter(p => p.role === 'premium').length,
-        standardMembers: profiles.filter(p => p.role === 'standard').length,
+        standardMembers: profiles.filter(p => p.role !== 'premium' && p.role !== 'admin').length,
+        adminMembers: profiles.filter(p => p.role === 'admin').length,
         totalTrades: trades || 0,
-        totalWallPosts: wallPostsCount || 0,
+        totalWallPosts: wall?.length || 0,
+        privateWallPosts: wall?.filter(w => !w.is_public).length || 0,
       })
     }
   }
@@ -159,14 +199,10 @@ export default function AdminPage() {
       const res = await fetch('/api/admin/list-users', { headers: await authHeaders() })
       const { users } = await res.json()
       const { data: profiles } = await supabase.from('profiles').select('*').order('created_at', { ascending: false })
-      if (profiles && users) {
-        const merged = profiles.map((p: any) => {
-          const authUser = users.find((u: any) => u.id === p.id)
-          return { ...p, last_sign_in_at: authUser?.last_sign_in_at }
-        })
-        setMembers(merged)
+      if (profiles) {
+        setMembers(profiles.map((p: Member) => ({ ...p, last_sign_in_at: (users || []).find((u: { id: string; last_sign_in_at?: string }) => u.id === p.id)?.last_sign_in_at })))
       }
-    } catch (e) {}
+    } catch { /* keep the old list */ }
     setMembersLoading(false)
   }
 
@@ -178,7 +214,7 @@ export default function AdminPage() {
     ])
     if (c) setCourses(c)
     if (l) setLessons(l)
-    if (form.course_id === '' && c && c.length > 0) setForm(f => ({ ...f, course_id: c[0].id }))
+    if (c && c.length > 0) setForm(f => (f.course_id ? f : { ...f, course_id: c[0].id }))
     setContentLoading(false)
   }
 
@@ -190,11 +226,9 @@ export default function AdminPage() {
       const userIds = [...new Set(posts.map(p => p.user_id))]
       if (userIds.length > 0) {
         const { data: profiles } = await supabase.from('profiles').select('id, full_name').in('id', userIds)
-        if (profiles) {
-          const map: Record<string, string> = {}
-          profiles.forEach(p => { map[p.id] = p.full_name || 'Member' })
-          setProfileNames(map)
-        }
+        const map: Record<string, string> = {}
+        profiles?.forEach(p => { map[p.id] = p.full_name || 'Member' })
+        setProfileNames(map)
       }
     }
     setWallLoading(false)
@@ -202,130 +236,58 @@ export default function AdminPage() {
 
   async function loadSchedule() {
     setScheduleLoading(true)
-    const { data } = await supabase.from('weekly_schedule').select('*').order('day')
+    const [{ data }, ov] = await Promise.all([
+      supabase.from('weekly_schedule').select('*').order('day'),
+      supabase.from('schedule_overrides').select('*').gte('date', localDateKey()).order('date'),
+    ])
     if (data) setSchedule(data)
+    setOverridesAvailable(!ov.error)
+    setOverrides((ov.data || []) as ScheduleOverride[])
     setScheduleLoading(false)
   }
 
-  function getScheduleValue(row: ScheduleRow, field: keyof ScheduleRow): string {
-    const edit = scheduleEdits[row.day]
-    if (edit && field in edit) return (edit as any)[field] ?? ''
-    return (row as any)[field] ?? ''
-  }
-
-  function updateScheduleEdit(day: number, field: keyof ScheduleRow, value: string) {
-    setScheduleEdits(prev => ({ ...prev, [day]: { ...prev[day], [field]: value } }))
-  }
-
-  async function saveScheduleRow(row: ScheduleRow) {
-    const edits = scheduleEdits[row.day] || {}
-    const updated = {
-      session_type: edits.session_type ?? row.session_type,
-      description: edits.description ?? row.description,
-      discord_url: edits.discord_url !== undefined ? (edits.discord_url || null) : row.discord_url,
-    }
-    setScheduleSaving(row.day)
-    await supabase.from('weekly_schedule').update(updated).eq('id', row.id)
-    setScheduleEdits(prev => { const next = { ...prev }; delete next[row.day]; return next })
-    await loadSchedule()
-    setScheduleSaving(null)
-  }
-
-  function clearDiscordLink(row: ScheduleRow) {
-    updateScheduleEdit(row.day, 'discord_url', '')
-  }
-
-  // Which approach a course belongs to (empty = shared Core Curriculum)
-  async function changeCourseTrack(courseId: string, track: string) {
-    const { error } = await supabase.from('courses').update({ track: track || null }).eq('id', courseId)
-    if (error) { alert('Could not save path: ' + error.message); return }
-    setCourses(cs => cs.map(c => c.id === courseId ? { ...c, track: track || null } : c))
-  }
-
+  // ── Members ──
   async function changeRole(memberId: string, newRole: string) {
-    const res = await fetch('/api/admin/set-role', {
-      method: 'POST',
-      headers: await authHeaders(),
-      body: JSON.stringify({ memberId, role: newRole }),
-    })
+    setMemberError('')
+    const res = await fetch('/api/admin/set-role', { method: 'POST', headers: await authHeaders(), body: JSON.stringify({ memberId, role: newRole }) })
     if (!res.ok) {
-      const { error } = await res.json().catch(() => ({ error: 'Could not change role' }))
-      setMemberError(error || 'Could not change role')
+      const { error } = await res.json().catch(() => ({ error: 'Could not change plan' }))
+      setMemberError(error || 'Could not change plan')
     }
     loadMembers()
     loadStats()
   }
 
-  // ── CHANGED: no confirm(), just set pendingDelete ──
-  function requestDeleteMember(member: Member) {
-    setPendingDelete({ type: 'member', id: member.id, name: member.full_name })
-  }
-
-  async function confirmDeleteMember(memberId: string) {
-    setPendingDelete(null)
+  async function deleteMember(memberId: string) {
+    setPending(null)
     setMemberError('')
     try {
-      const res = await fetch('/api/admin/delete-user', {
-        method: 'DELETE',
-        headers: await authHeaders(),
-        body: JSON.stringify({ memberId }),
-      })
-      if (!res.ok) {
-        const data = await res.json()
-        setMemberError(data.error || 'Failed to delete member.')
-        return
-      }
-    } catch {
-      setMemberError('Failed to delete member. Check your connection.')
-      return
-    }
+      const res = await fetch('/api/admin/delete-user', { method: 'DELETE', headers: await authHeaders(), body: JSON.stringify({ memberId }) })
+      if (!res.ok) { const data = await res.json(); setMemberError(data.error || 'Failed to delete member.'); return }
+    } catch { setMemberError('Failed to delete member. Check your connection.'); return }
     loadMembers()
     loadStats()
   }
 
-  // ── CHANGED: added try/catch + error display ──
   async function resetSession(memberId: string, name: string) {
     setMemberError('')
     try {
-      const res = await fetch('/api/admin/reset-session', {
-        method: 'POST',
-        headers: await authHeaders(),
-        body: JSON.stringify({ memberId, name }),
-      })
-      if (!res.ok) {
-        const data = await res.json()
-        setMemberError(data.error || 'Failed to reset session.')
-        return
-      }
-      setResetSuccess(`Session reset for ${name}. They can now log in on a new device.`)
-      setTimeout(() => setResetSuccess(''), 6000)
-    } catch {
-      setMemberError('Failed to reset session. Check your connection.')
-    }
+      const res = await fetch('/api/admin/reset-session', { method: 'POST', headers: await authHeaders(), body: JSON.stringify({ memberId, name }) })
+      if (!res.ok) { const data = await res.json(); setMemberError(data.error || 'Failed to reset device.'); return }
+      setMemberNotice(`${name} can now log in on a new device.`)
+      setTimeout(() => setMemberNotice(''), 6000)
+    } catch { setMemberError('Failed to reset device. Check your connection.') }
   }
 
-  // ── CHANGED: added try/catch + error display ──
   async function resetPassword(email: string) {
+    setPending(null)
     setMemberError('')
     try {
-      const res = await fetch('/api/admin/reset-password', {
-        method: 'POST',
-        headers: await authHeaders(),
-        body: JSON.stringify({ email }),
-      })
-      if (!res.ok) {
-        const data = await res.json()
-        setMemberError(data.error || 'Failed to reset password.')
-        return
-      }
+      const res = await fetch('/api/admin/reset-password', { method: 'POST', headers: await authHeaders(), body: JSON.stringify({ email }) })
       const data = await res.json()
-      if (data.newPassword) {
-        setResetSuccess(`New password for ${email}: ${data.newPassword}`)
-        setTimeout(() => setResetSuccess(''), 10000)
-      }
-    } catch {
-      setMemberError('Failed to reset password. Check your connection.')
-    }
+      if (!res.ok) { setMemberError(data.error || 'Failed to reset password.'); return }
+      if (data.newPassword) setMemberNotice(`New password for ${email}: ${data.newPassword}`)
+    } catch { setMemberError('Failed to reset password. Check your connection.') }
   }
 
   async function createMember() {
@@ -334,63 +296,72 @@ export default function AdminPage() {
     setMemberError('')
     setCreatedMember(null)
     try {
-      const res = await fetch('/api/admin/create-user', {
-        method: 'POST',
-        headers: await authHeaders(),
-        body: JSON.stringify(memberForm),
-      })
+      const res = await fetch('/api/admin/create-user', { method: 'POST', headers: await authHeaders(), body: JSON.stringify(memberForm) })
       const data = await res.json()
       if (!res.ok) { setMemberError(data.error || 'Failed to create member.'); setSavingMember(false); return }
-      setCreatedMember({ full_name: memberForm.full_name, email: memberForm.email, password: memberForm.password, role: memberForm.role })
-      setMemberForm({ full_name: '', email: '', password: '', role: 'standard' })
+      setCreatedMember({ ...memberForm })
+      setMemberForm({ full_name: '', email: '', password: '', role: 'premium' })
       setShowMemberForm(false)
       loadMembers()
       loadStats()
-    } catch {
-      setMemberError('Failed to create member.')
-    }
+    } catch { setMemberError('Failed to create member.') }
     setSavingMember(false)
   }
 
   function copyCredentials() {
     if (!createdMember) return
-    const text = `Welcome to Flow Capitals!\n\nEmail: ${createdMember.email}\nPassword: ${createdMember.password}\n\nLogin at: https://flow-capitals.vercel.app/login\n\nPlease change your password after first login.`
-    navigator.clipboard.writeText(text)
+    navigator.clipboard.writeText(`Welcome to Flow Capitals!\n\nEmail: ${createdMember.email}\nPassword: ${createdMember.password}\n\nLogin at: https://flow-capitals.vercel.app/login\n\nPlease change your password after your first login (Profile → Change password).`)
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
   }
 
+  // ── Content ──
+  async function changeCourseTrack(courseId: string, track: string) {
+    const { error } = await supabase.from('courses').update({ track: track || null }).eq('id', courseId)
+    if (error) { alert('Could not save: ' + error.message); return }
+    setCourses(cs => cs.map(c => c.id === courseId ? { ...c, track: track || null } : c))
+  }
+
+  function openNewLesson(courseId?: string) {
+    const target = courseId || form.course_id || courses[0]?.id || ''
+    const nextOrder = lessons.filter(l => l.course_id === target).length + 1
+    setEditingLesson(null)
+    setUploadError('')
+    setForm({ course_id: target, title: '', description: '', video_url: '', order_number: String(nextOrder) })
+    setShowLessonForm(true)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  function startEdit(lesson: Lesson) {
+    setEditingLesson(lesson)
+    setUploadError('')
+    setForm({ course_id: lesson.course_id, title: lesson.title, description: lesson.description || '', video_url: lesson.video_url || '', order_number: String(lesson.order_number) })
+    setShowLessonForm(true)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
   async function saveLesson() {
     if (!form.title || !form.course_id) return
-    setSaving(true)
-    if (editingLesson) {
-      await supabase.from('lessons').update({ title: form.title, description: form.description, video_url: form.video_url, order_number: parseInt(form.order_number) || 1 }).eq('id', editingLesson.id)
-    } else {
-      await supabase.from('lessons').insert({ course_id: form.course_id, title: form.title, description: form.description, video_url: form.video_url, order_number: parseInt(form.order_number) || 1 })
-    }
-    setForm(f => ({ ...f, title: '', description: '', video_url: '', order_number: '1' }))
+    setSavingLesson(true)
+    const values = { course_id: form.course_id, title: form.title, description: form.description, video_url: form.video_url, order_number: parseInt(form.order_number) || 1 }
+    if (editingLesson) await supabase.from('lessons').update(values).eq('id', editingLesson.id)
+    else await supabase.from('lessons').insert(values)
     setShowLessonForm(false)
     setEditingLesson(null)
+    setSavingLesson(false)
     loadContent()
-    setSaving(false)
   }
 
-  // ── CHANGED: no confirm(), just set pendingDelete ──
-  function requestDeleteLesson(lesson: Lesson) {
-    setPendingDelete({ type: 'lesson', id: lesson.id, name: lesson.title })
-  }
-
-  async function confirmDeleteLesson(id: string) {
-    setPendingDelete(null)
+  async function deleteLesson(id: string) {
+    setPending(null)
     await supabase.from('lessons').delete().eq('id', id)
     loadContent()
   }
 
   async function moveLesson(lesson: Lesson, direction: 'up' | 'down', courseLessons: Lesson[]) {
     const idx = courseLessons.findIndex(l => l.id === lesson.id)
-    const swapIdx = direction === 'up' ? idx - 1 : idx + 1
-    if (swapIdx < 0 || swapIdx >= courseLessons.length) return
-    const swap = courseLessons[swapIdx]
+    const swap = courseLessons[direction === 'up' ? idx - 1 : idx + 1]
+    if (!swap) return
     await Promise.all([
       supabase.from('lessons').update({ order_number: swap.order_number }).eq('id', lesson.id),
       supabase.from('lessons').update({ order_number: lesson.order_number }).eq('id', swap.id),
@@ -400,47 +371,99 @@ export default function AdminPage() {
 
   async function uploadVideo(file: File) {
     setUploading(true)
-    const ext = file.name.split('.').pop()
-    const path = `${Date.now()}.${ext}`
-    const res = await fetch('/api/admin/upload-url', {
-      method: 'POST',
-      headers: await authHeaders(),
-      body: JSON.stringify({ path }),
-    })
+    setUploadError('')
+    const path = `${Date.now()}.${file.name.split('.').pop()}`
+    const res = await fetch('/api/admin/upload-url', { method: 'POST', headers: await authHeaders(), body: JSON.stringify({ path }) })
     const { token, error: urlError } = await res.json()
-    if (urlError) { console.error('Upload URL error:', urlError); setUploading(false); return }
+    if (urlError) { setUploadError('Upload failed: ' + urlError); setUploading(false); return }
     const { error } = await supabase.storage.from('course-videos').uploadToSignedUrl(path, token, file)
-    if (error) { console.error('Upload error:', error.message); setUploading(false); return }
+    if (error) { setUploadError('Upload failed: ' + error.message); setUploading(false); return }
     // The bucket is private: store only the file path. Members get a short-lived link from /api/lesson-video.
     setForm(f => ({ ...f, video_url: path }))
     setUploading(false)
   }
 
-  function startEdit(lesson: Lesson) {
-    setEditingLesson(lesson)
-    setForm({ course_id: lesson.course_id, title: lesson.title, description: lesson.description || '', video_url: lesson.video_url || '', order_number: String(lesson.order_number) })
-    setShowLessonForm(true)
-    setShowMemberForm(false)
-  }
-
+  // ── Wall ──
   async function toggleWallPost(post: WallPost) {
     await supabase.from('wall_posts').update({ is_public: !post.is_public }).eq('id', post.id)
     loadWall()
     loadStats()
   }
 
-  // ── CHANGED: no confirm(), just set pendingDelete ──
-  function requestDeleteWallPost(post: WallPost) {
-    setPendingDelete({ type: 'wall', id: post.id, name: `post by ${profileNames[post.user_id] || 'member'}` })
-  }
-
-  async function confirmDeleteWallPost(id: string) {
-    setPendingDelete(null)
+  async function deleteWallPost(id: string) {
+    setPending(null)
     await supabase.from('wall_posts').delete().eq('id', id)
     loadWall()
     loadStats()
   }
 
+  // ── Schedule ──
+  function scheduleValue(row: ScheduleRow, field: keyof ScheduleRow): string {
+    const edit = scheduleEdits[row.day]
+    if (edit && field in edit) return String(edit[field] ?? '')
+    if (field === 'timezone') return row.timezone || DEFAULT_TIMEZONE
+    return String(row[field] ?? '')
+  }
+
+  function editSchedule(day: number, field: keyof ScheduleRow, value: string) {
+    setScheduleSaved(false)
+    setScheduleEdits(prev => ({ ...prev, [day]: { ...prev[day], [field]: value } }))
+  }
+
+  async function saveSchedule() {
+    setScheduleSaving(true)
+    setScheduleError('')
+    for (const row of schedule) {
+      const e = scheduleEdits[row.day]
+      if (!e) continue
+      const full = {
+        session_type: e.session_type ?? row.session_type,
+        description: e.description ?? row.description,
+        discord_url: e.discord_url !== undefined ? (e.discord_url || null) : row.discord_url,
+        start_time: e.start_time !== undefined ? (e.start_time || null) : (row.start_time ?? null),
+        timezone: e.timezone ?? row.timezone ?? DEFAULT_TIMEZONE,
+      }
+      let { error } = await supabase.from('weekly_schedule').update(full).eq('id', row.id)
+      if (error && /start_time|timezone/.test(error.message)) {
+        // Database not updated yet: save without the time fields.
+        const { start_time: _s, timezone: _t, ...rest } = full
+        void _s; void _t
+        ;({ error } = await supabase.from('weekly_schedule').update(rest).eq('id', row.id))
+      }
+      if (error) { setScheduleError(`Could not save ${DAY_LABELS[row.day]}: ${error.message}`); setScheduleSaving(false); return }
+    }
+    setScheduleEdits({})
+    await loadSchedule()
+    setScheduleSaving(false)
+    setScheduleSaved(true)
+    setTimeout(() => setScheduleSaved(false), 4000)
+  }
+
+  async function addOverride() {
+    if (!overrideForm.date) return
+    setSavingOverride(true)
+    setOverrideError('')
+    const { error } = await supabase.from('schedule_overrides').upsert({
+      date: overrideForm.date,
+      session_type: overrideForm.session_type,
+      description: overrideForm.description || null,
+      start_time: overrideForm.start_time || null,
+      timezone: overrideForm.timezone || DEFAULT_TIMEZONE,
+      discord_url: overrideForm.discord_url || null,
+    }, { onConflict: 'date' })
+    setSavingOverride(false)
+    if (error) { setOverrideError('Could not save: ' + error.message); return }
+    setOverrideForm(EMPTY_OVERRIDE)
+    loadSchedule()
+  }
+
+  async function deleteOverride(id: string) {
+    setPending(null)
+    await supabase.from('schedule_overrides').delete().eq('id', id)
+    loadSchedule()
+  }
+
+  // ── Helpers ──
   function formatDate(str?: string) {
     if (!str) return '—'
     return new Date(str).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -448,206 +471,215 @@ export default function AdminPage() {
 
   function timeAgo(str?: string) {
     if (!str) return 'Never'
-    const diff = Date.now() - new Date(str).getTime()
-    const days = Math.floor(diff / 86400000)
-    if (days === 0) return 'Today'
+    const days = Math.floor((Date.now() - new Date(str).getTime()) / 86400000)
+    if (days <= 0) return 'Today'
     if (days === 1) return 'Yesterday'
-    if (days < 7) return `${days}d ago`
-    if (days < 30) return `${Math.floor(days / 7)}w ago`
-    return `${Math.floor(days / 30)}mo ago`
+    if (days < 7) return `${days} days ago`
+    if (days < 30) return `${Math.floor(days / 7)} wk ago`
+    return `${Math.floor(days / 30)} mo ago`
   }
 
   if (!authorized) return null
 
-  const TAB_STYLE = (active: boolean) => ({
-    padding: '8px 20px',
-    background: active ? accent : 'transparent',
-    color: active ? '#ffffff' : textMuted,
-    fontFamily: 'var(--font-inter)',
-    fontSize: '11px',
-    fontWeight: '700' as const,
-    letterSpacing: '0.08em',
-    textTransform: 'uppercase' as const,
-    border: `1px solid ${active ? accent : cardBorder}`,
-    borderRadius: '8px',
-    cursor: 'pointer',
-    transition: 'all 0.15s',
+  // ── Styles ──
+  const chevron = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%238a8070' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E")`
+  const inputStyle = { width: '100%', background: inputBg, border: `0.5px solid ${inputBorder}`, borderRadius: '10px', padding: '9px 12px', fontFamily: 'var(--font-inter)', fontSize: '13px', color: textPrimary, outline: 'none', boxSizing: 'border-box' as const }
+  const selectStyle = { ...inputStyle, appearance: 'none' as const, WebkitAppearance: 'none' as const, backgroundImage: chevron, backgroundRepeat: 'no-repeat', backgroundPosition: 'right 12px center', paddingRight: '32px', cursor: 'pointer' }
+  const smallSelect = { ...selectStyle, width: 'auto', padding: '6px 28px 6px 10px', fontSize: '12px', backgroundPosition: 'right 10px center', borderRadius: '8px' }
+  const labelStyle = { display: 'block', fontFamily: 'var(--font-inter)', fontSize: '10px', fontWeight: 600, color: textMuted, letterSpacing: '0.08em', textTransform: 'uppercase' as const, marginBottom: '6px' }
+  const headCell = { fontFamily: 'var(--font-inter)', fontSize: '10px', fontWeight: 600, color: textMuted, letterSpacing: '0.08em', textTransform: 'uppercase' as const }
+  const emptyState = { padding: '40px', textAlign: 'center' as const, fontFamily: 'var(--font-playfair)', fontStyle: 'italic', color: textMuted }
+  const primaryBtn = (enabled = true) => ({ background: enabled ? BRAND : 'transparent', color: enabled ? '#ffffff' : textMuted, border: `1px solid ${enabled ? BRAND : inputBorder}`, fontFamily: 'var(--font-inter)', fontSize: '12px', fontWeight: 700, padding: '10px 18px', borderRadius: '10px', cursor: enabled ? 'pointer' : 'not-allowed', whiteSpace: 'nowrap' as const })
+  const ghostBtn = { background: 'transparent', color: textPrimary, border: `0.5px solid ${inputBorder}`, fontFamily: 'var(--font-inter)', fontSize: '12px', fontWeight: 600, padding: '6px 11px', borderRadius: '8px', cursor: 'pointer', whiteSpace: 'nowrap' as const }
+  const dangerBtn = { ...ghostBtn, color: RED }
+  const pill = (on: boolean) => ({ padding: '6px 14px', background: on ? BRAND : 'transparent', color: on ? '#ffffff' : textMuted, border: `1px solid ${on ? BRAND : inputBorder}`, borderRadius: '20px', fontFamily: 'var(--font-inter)', fontSize: '12px', fontWeight: on ? 600 : 500, cursor: 'pointer' })
+  const notice = (color: string) => ({ padding: '12px 16px', background: `${color}14`, border: `0.5px solid ${color}55`, borderRadius: '10px', marginBottom: '14px', fontFamily: 'var(--font-inter)', fontSize: '12px', color, display: 'flex', alignItems: 'center', gap: '10px' })
+  const sectionTitle = { fontFamily: 'var(--font-playfair)', fontSize: '20px', fontWeight: 700, color: textPrimary, margin: 0 }
+
+  const renderConfirm = (text: string, yes: string, onYes: () => void) => (
+    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' as const }}>
+      <span style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: RED }}>{text}</span>
+      <button onClick={onYes} style={{ ...ghostBtn, background: RED, color: '#ffffff', border: `1px solid ${RED}` }}>{yes}</button>
+      <button onClick={() => setPending(null)} style={ghostBtn}>Cancel</button>
+    </div>
+  )
+
+  const isPending = (type: Pending['type'], id: string) => pending?.type === type && pending.id === id
+
+  // ── Derived data ──
+  const q = memberSearch.trim().toLowerCase()
+  const visibleMembers = members.filter(m => {
+    if (roleFilter === 'standard' && (m.role === 'premium' || m.role === 'admin')) return false
+    if ((roleFilter === 'premium' || roleFilter === 'admin') && m.role !== roleFilter) return false
+    return !q || (m.full_name || '').toLowerCase().includes(q) || (m.email || '').toLowerCase().includes(q)
   })
-
-  const filteredWall = wallFilter
-    ? wallPosts.filter(p => (profileNames[p.user_id] || '').toLowerCase().includes(wallFilter.toLowerCase()))
-    : wallPosts
-
+  const wq = wallSearch.trim().toLowerCase()
+  const visibleWall = wallPosts.filter(p => {
+    if (wallFilter === 'public' && !p.is_public) return false
+    if (wallFilter === 'hidden' && p.is_public) return false
+    return !wq || (profileNames[p.user_id] || '').toLowerCase().includes(wq) || (p.caption || '').toLowerCase().includes(wq)
+  })
   const todayIndex = (new Date().getDay() + 6) % 7
+  const unsavedDays = Object.keys(scheduleEdits).length
+  const totalLessons = lessons.length
+  const overrideRest = isRestType(overrideForm.session_type)
 
-  // ── NEW: inline confirm buttons ──
-  function InlineConfirm({ pd, onConfirm }: { pd: PendingDelete; onConfirm: () => void }) {
-    return (
-      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-        <span style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', color: '#dc3232' }}>Sure?</span>
-        <button onClick={onConfirm} style={{ background: '#dc3232', color: '#fff', border: 'none', borderRadius: '6px', padding: '4px 10px', cursor: 'pointer', fontFamily: 'var(--font-inter)', fontSize: '10px', fontWeight: '700' }}>Yes</button>
-        <button onClick={() => setPendingDelete(null)} style={{ background: 'none', border: `0.5px solid ${cardBorder}`, borderRadius: '6px', padding: '4px 8px', cursor: 'pointer', fontFamily: 'var(--font-inter)', fontSize: '10px', color: textMuted }}>Cancel</button>
-      </div>
-    )
-  }
+  const TABS: { key: Tab; label: string; count?: number }[] = [
+    { key: 'members', label: 'Members', count: members.length },
+    { key: 'content', label: 'Content', count: totalLessons },
+    { key: 'wall', label: 'Wall', count: wallPosts.length },
+    { key: 'schedule', label: 'Schedule' },
+  ]
+
+  const memberCols = isMobile ? '1fr' : 'minmax(0, 2.2fr) 130px 110px 110px minmax(250px, 1.6fr)'
+  const wallCols = isMobile ? '1fr' : '72px minmax(0, 1.3fr) minmax(0, 2fr) 110px 110px 170px'
 
   return (
-    <div style={{ padding: '40px 48px', background: bg, minHeight: '100vh' }}>
+    <div style={{ padding: isMobile ? '20px 16px' : '40px 48px', background: bg, minHeight: '100vh', boxSizing: 'border-box' }}>
 
-      <div style={{ marginBottom: '28px' }}>
+      {/* Header */}
+      <div style={{ marginBottom: '24px' }}>
         <div style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', color: accent, letterSpacing: '0.18em', textTransform: 'uppercase' as const, marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '10px' }}>
           <div style={{ width: '24px', height: '1px', background: accent }} />Admin Panel
         </div>
-        <h1 style={{ fontFamily: 'var(--font-playfair)', fontSize: '40px', fontWeight: '700', color: textPrimary, letterSpacing: '-1.5px', lineHeight: 1 }}>Admin.</h1>
+        <h1 style={{ fontFamily: 'var(--font-playfair)', fontSize: isMobile ? '28px' : '40px', fontWeight: 700, color: textPrimary, letterSpacing: '-1.5px', lineHeight: 1, margin: '0 0 8px' }}>Admin.</h1>
+        <p style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', color: textMuted, margin: 0 }}>Manage members, lessons, the Payout Wall and the live call schedule.</p>
       </div>
 
+      {/* Stats: Premium + Standard + Admins always add up to Members */}
       {stats && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '10px', marginBottom: '28px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, minmax(0, 1fr))' : 'repeat(6, minmax(0, 1fr))', gap: '10px', marginBottom: '24px' }}>
           {[
-            { label: 'Total Members', value: stats.totalMembers, color: accent },
-            { label: 'Premium', value: stats.premiumMembers, color: '#22c55e' },
-            { label: 'Standard', value: stats.standardMembers, color: '#f59e0b' },
-            { label: 'Total Trades', value: stats.totalTrades, color: textPrimary },
-            { label: 'Wall Posts', value: stats.totalWallPosts, color: textPrimary },
+            { label: 'Members', value: stats.totalMembers, sub: 'all accounts', color: textPrimary },
+            { label: 'Premium', value: stats.premiumMembers, sub: 'paying members', color: BRAND },
+            { label: 'Standard', value: stats.standardMembers, sub: 'free plan', color: SLATE },
+            { label: 'Admins', value: stats.adminMembers, sub: 'full access', color: accent },
+            { label: 'Trades logged', value: stats.totalTrades, sub: 'all members', color: textPrimary },
+            { label: 'Wall posts', value: stats.totalWallPosts, sub: stats.privateWallPosts > 0 ? `${stats.privateWallPosts} private` : 'all public', color: textPrimary },
           ].map(s => (
-            <div key={s.label} style={{ ...card, padding: '16px 20px' }}>
-              <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', color: textMuted, letterSpacing: '0.1em', textTransform: 'uppercase' as const, marginBottom: '6px' }}>{s.label}</div>
-              <div style={{ fontFamily: 'var(--font-playfair)', fontSize: '28px', fontWeight: '700', color: s.color, lineHeight: 1 }}>{s.value}</div>
+            <div key={s.label} style={{ ...card, padding: '16px 18px' }}>
+              <div style={{ ...headCell, marginBottom: '8px' }}>{s.label}</div>
+              <div style={{ fontFamily: 'var(--font-playfair)', fontSize: '28px', fontWeight: 700, color: s.color, lineHeight: 1 }}>{s.value}</div>
+              <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted, marginTop: '6px' }}>{s.sub}</div>
             </div>
           ))}
         </div>
       )}
 
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '24px' }}>
-        <button style={TAB_STYLE(activeTab === 'members')} onClick={() => setActiveTab('members')}>Members</button>
-        <button style={TAB_STYLE(activeTab === 'content')} onClick={() => setActiveTab('content')}>Content</button>
-        <button style={TAB_STYLE(activeTab === 'wall')} onClick={() => setActiveTab('wall')}>Wall</button>
-        <button style={TAB_STYLE(activeTab === 'schedule')} onClick={() => setActiveTab('schedule')}>Schedule</button>
+      {/* Tabs */}
+      <div style={{ display: 'inline-flex', gap: '4px', padding: '4px', background: cardBg, border: `0.5px solid ${cardBorder}`, borderRadius: '12px', marginBottom: '22px', maxWidth: '100%', overflowX: 'auto' as const, boxSizing: 'border-box' as const }}>
+        {TABS.map(t => {
+          const on = activeTab === t.key
+          return (
+            <button key={t.key} onClick={() => { setActiveTab(t.key); setPending(null) }} style={{ padding: '8px 18px', background: on ? BRAND : 'transparent', color: on ? '#ffffff' : textMuted, border: 'none', borderRadius: '9px', fontFamily: 'var(--font-inter)', fontSize: '13px', fontWeight: on ? 600 : 500, cursor: 'pointer', whiteSpace: 'nowrap' as const, display: 'flex', alignItems: 'center', gap: '8px' }}>
+              {t.label}
+              {t.count !== undefined && <span style={{ fontSize: '11px', fontWeight: 600, padding: '1px 7px', borderRadius: '10px', background: on ? 'rgba(255,255,255,0.2)' : (dark ? 'rgba(255,255,255,0.06)' : 'rgba(26,26,26,0.06)'), color: on ? '#ffffff' : textMuted }}>{t.count}</span>}
+            </button>
+          )
+        })}
       </div>
 
+      {/* ═══════════ MEMBERS ═══════════ */}
       {activeTab === 'members' && (
         <div>
-          <div style={{ marginBottom: '16px' }}>
-            <button onClick={() => { setShowMemberForm(!showMemberForm); setCreatedMember(null) }} style={{ background: showMemberForm ? accent : 'none', color: showMemberForm ? '#ffffff' : accent, fontFamily: 'var(--font-inter)', fontSize: '11px', letterSpacing: '0.1em', textTransform: 'uppercase' as const, padding: '10px 20px', border: `1px solid ${accent}`, cursor: 'pointer', borderRadius: '10px', fontWeight: '700' }}>
-              {showMemberForm ? '— Cancel' : '+ Create Member'}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '14px', flexWrap: 'wrap' as const }}>
+            <input value={memberSearch} onChange={e => setMemberSearch(e.target.value)} placeholder="Search name or email…" style={{ ...inputStyle, width: isMobile ? '100%' : '260px', background: cardBg }} />
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' as const }}>
+              {(['all', 'premium', 'standard', 'admin'] as const).map(r => (
+                <button key={r} onClick={() => setRoleFilter(r)} style={pill(roleFilter === r)}>{r === 'all' ? 'All' : r.charAt(0).toUpperCase() + r.slice(1)}</button>
+              ))}
+            </div>
+            <button onClick={() => { setShowMemberForm(!showMemberForm); setCreatedMember(null); if (!memberForm.password) setMemberForm(f => ({ ...f, password: makePassword() })) }} style={{ ...primaryBtn(), marginLeft: isMobile ? 0 : 'auto' }}>
+              {showMemberForm ? 'Close' : '+ New member'}
             </button>
           </div>
 
           {createdMember && (
-            <div style={{ marginBottom: '20px', background: dark ? 'rgba(34,197,94,0.06)' : 'rgba(34,197,94,0.04)', border: '1px solid rgba(34,197,94,0.25)', borderRadius: '16px', overflow: 'hidden' }}>
-              <div style={{ background: 'rgba(34,197,94,0.12)', padding: '14px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <div style={{ width: '20px', height: '20px', borderRadius: '50%', background: '#22c55e', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <span style={{ color: '#fff', fontSize: '11px', fontWeight: '700' }}>✓</span>
+            <div style={{ ...card, padding: '18px 22px', marginBottom: '14px', border: `1px solid ${GREEN}55` }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
+                <span style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', fontWeight: 700, color: GREEN }}>✓ {createdMember.full_name} was created</span>
+                <button onClick={() => setCreatedMember(null)} style={{ background: 'none', border: 'none', color: textMuted, cursor: 'pointer', fontSize: '16px' }}>×</button>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, minmax(0, 1fr))', gap: '10px', marginBottom: '14px' }}>
+                {[{ label: 'Email', value: createdMember.email }, { label: 'Password', value: createdMember.password }, { label: 'Plan', value: createdMember.role === 'premium' ? 'Premium' : 'Standard' }].map(({ label, value }) => (
+                  <div key={label} style={{ background: inputBg, borderRadius: '10px', padding: '10px 12px' }}>
+                    <div style={{ ...headCell, marginBottom: '4px' }}>{label}</div>
+                    <div style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', color: textPrimary, fontWeight: 600, wordBreak: 'break-all' as const }}>{value}</div>
                   </div>
-                  <span style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', fontWeight: '700', color: '#22c55e' }}>Member created — {createdMember.full_name}</span>
-                </div>
-                <button onClick={() => setCreatedMember(null)} style={{ background: 'none', border: 'none', color: textMuted, cursor: 'pointer', fontSize: '16px' }}>✕</button>
+                ))}
               </div>
-              <div style={{ padding: '20px 24px' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px', marginBottom: '16px' }}>
-                  {[{ label: 'Email', value: createdMember.email }, { label: 'Password', value: createdMember.password }, { label: 'Membership', value: createdMember.role.charAt(0).toUpperCase() + createdMember.role.slice(1) }].map(({ label, value }) => (
-                    <div key={label} style={{ background: dark ? 'rgba(255,255,255,0.04)' : 'rgba(26,26,26,0.03)', border: `0.5px solid ${cardBorder}`, borderRadius: '10px', padding: '12px 14px' }}>
-                      <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', color: textMuted, letterSpacing: '0.1em', textTransform: 'uppercase' as const, marginBottom: '4px' }}>{label}</div>
-                      <div style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', color: textPrimary, fontWeight: '600', wordBreak: 'break-all' as const }}>{value}</div>
-                    </div>
-                  ))}
-                </div>
-                <button onClick={copyCredentials} style={{ background: copied ? '#22c55e' : accent, color: '#ffffff', fontFamily: 'var(--font-inter)', fontSize: '11px', letterSpacing: '0.08em', textTransform: 'uppercase' as const, padding: '10px 20px', border: 'none', cursor: 'pointer', borderRadius: '8px', fontWeight: '700' }}>
-                  {copied ? '✓ Copied!' : 'Copy Credentials'}
-                </button>
-              </div>
+              <button onClick={copyCredentials} style={{ ...primaryBtn(), background: copied ? GREEN : BRAND, borderColor: copied ? GREEN : BRAND }}>{copied ? '✓ Copied' : 'Copy welcome message'}</button>
             </div>
           )}
 
-          {resetSuccess && (
-            <div style={{ padding: '14px 20px', background: 'rgba(43,94,167,0.08)', border: '0.5px solid rgba(43,94,167,0.25)', borderRadius: '10px', marginBottom: '16px', fontFamily: 'var(--font-inter)', fontSize: '12px', color: accent }}>
-              🔑 {resetSuccess}
-            </div>
-          )}
-
-          {memberError && (
-            <div style={{ padding: '14px 20px', background: 'rgba(220,50,50,0.08)', border: '0.5px solid rgba(220,50,50,0.2)', borderRadius: '10px', marginBottom: '16px', fontFamily: 'var(--font-inter)', fontSize: '12px', color: '#dc3232' }}>
-              {memberError}
-            </div>
-          )}
+          {memberNotice && <div style={notice(BRAND)}><span style={{ flex: 1 }}>{memberNotice}</span><button onClick={() => setMemberNotice('')} style={{ background: 'none', border: 'none', color: BRAND, cursor: 'pointer', fontSize: '15px' }}>×</button></div>}
+          {memberError && <div style={notice(RED)}><span style={{ flex: 1 }}>{memberError}</span><button onClick={() => setMemberError('')} style={{ background: 'none', border: 'none', color: RED, cursor: 'pointer', fontSize: '15px' }}>×</button></div>}
 
           {showMemberForm && (
-            <div style={{ ...card, padding: '28px', marginBottom: '20px', borderTop: `3px solid ${accent}` }}>
-              <div style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', color: accent, letterSpacing: '0.16em', textTransform: 'uppercase' as const, marginBottom: '18px' }}>New Member</div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '12px' }}>
+            <div style={{ ...card, padding: isMobile ? '18px' : '24px 28px', marginBottom: '14px' }}>
+              <div style={{ ...sectionTitle, fontSize: '18px', marginBottom: '16px' }}>New member</div>
+              <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(2, minmax(0, 1fr))', gap: '12px', marginBottom: '16px' }}>
+                <div><label style={labelStyle}>Full name</label><input style={inputStyle} placeholder="John Smith" value={memberForm.full_name} onChange={e => setMemberForm({ ...memberForm, full_name: e.target.value })} /></div>
+                <div><label style={labelStyle}>Email</label><input type="email" style={inputStyle} placeholder="john@example.com" value={memberForm.email} onChange={e => setMemberForm({ ...memberForm, email: e.target.value })} /></div>
                 <div>
-                  <label style={{ display: 'block', fontFamily: 'var(--font-inter)', fontSize: '9px', color: textMuted, letterSpacing: '0.1em', textTransform: 'uppercase' as const, marginBottom: '6px' }}>Full Name</label>
-                  <input type="text" placeholder="John Smith" value={memberForm.full_name} onChange={e => setMemberForm({ ...memberForm, full_name: e.target.value })} style={{ width: '100%', background: inputBg, border: `0.5px solid ${inputBorder}`, borderRadius: '10px', padding: '10px 12px', fontFamily: 'var(--font-inter)', fontSize: '13px', color: textPrimary, outline: 'none' }} />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontFamily: 'var(--font-inter)', fontSize: '9px', color: textMuted, letterSpacing: '0.1em', textTransform: 'uppercase' as const, marginBottom: '6px' }}>Email</label>
-                  <input type="email" placeholder="john@example.com" value={memberForm.email} onChange={e => setMemberForm({ ...memberForm, email: e.target.value })} style={{ width: '100%', background: inputBg, border: `0.5px solid ${inputBorder}`, borderRadius: '10px', padding: '10px 12px', fontFamily: 'var(--font-inter)', fontSize: '13px', color: textPrimary, outline: 'none' }} />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontFamily: 'var(--font-inter)', fontSize: '9px', color: textMuted, letterSpacing: '0.1em', textTransform: 'uppercase' as const, marginBottom: '6px' }}>Temporary Password</label>
-                  <input type="text" placeholder="FlowCapitals2025!" value={memberForm.password} onChange={e => setMemberForm({ ...memberForm, password: e.target.value })} style={{ width: '100%', background: inputBg, border: `0.5px solid ${inputBorder}`, borderRadius: '10px', padding: '10px 12px', fontFamily: 'var(--font-inter)', fontSize: '13px', color: textPrimary, outline: 'none' }} />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontFamily: 'var(--font-inter)', fontSize: '9px', color: textMuted, letterSpacing: '0.1em', textTransform: 'uppercase' as const, marginBottom: '6px' }}>Membership</label>
+                  <label style={labelStyle}>Temporary password</label>
                   <div style={{ display: 'flex', gap: '8px' }}>
-                    {(['standard', 'premium'] as const).map(r => (
-                      <button key={r} onClick={() => setMemberForm({ ...memberForm, role: r })} style={{ flex: 1, padding: '10px', background: memberForm.role === r ? accent : inputBg, border: `0.5px solid ${memberForm.role === r ? accent : inputBorder}`, borderRadius: '10px', color: memberForm.role === r ? '#ffffff' : textMuted, fontFamily: 'var(--font-inter)', fontSize: '12px', cursor: 'pointer', fontWeight: '600', textTransform: 'capitalize' as const }}>
-                        {r}
-                      </button>
+                    <input style={inputStyle} value={memberForm.password} onChange={e => setMemberForm({ ...memberForm, password: e.target.value })} />
+                    <button onClick={() => setMemberForm(f => ({ ...f, password: makePassword() }))} style={ghostBtn} title="Generate a new password">New</button>
+                  </div>
+                </div>
+                <div>
+                  <label style={labelStyle}>Plan</label>
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    {(['premium', 'standard'] as const).map(r => (
+                      <button key={r} onClick={() => setMemberForm({ ...memberForm, role: r })} style={{ ...pill(memberForm.role === r), flex: 1, borderRadius: '10px', padding: '9px' }}>{r === 'premium' ? 'Premium' : 'Standard'}</button>
                     ))}
                   </div>
                 </div>
               </div>
-              <button onClick={createMember} disabled={savingMember || !memberForm.email || !memberForm.full_name || !memberForm.password} style={{ background: accent, color: '#ffffff', fontFamily: 'var(--font-inter)', fontSize: '11px', letterSpacing: '0.1em', textTransform: 'uppercase' as const, padding: '12px 28px', border: 'none', cursor: 'pointer', borderRadius: '10px', fontWeight: '700', opacity: savingMember || !memberForm.email || !memberForm.full_name || !memberForm.password ? 0.6 : 1 }}>
-                {savingMember ? 'Creating...' : 'Create Member →'}
+              <button onClick={createMember} disabled={savingMember || !memberForm.email || !memberForm.full_name || !memberForm.password} style={primaryBtn(!savingMember && !!memberForm.email && !!memberForm.full_name && !!memberForm.password)}>
+                {savingMember ? 'Creating…' : 'Create member'}
               </button>
             </div>
           )}
 
           <div style={{ ...card, overflow: 'hidden' }}>
-            <div style={{ padding: '16px 24px', borderBottom: `0.5px solid ${tableBorder}`, display: 'grid', gridTemplateColumns: '2fr 1.5fr 100px 110px 100px 150px', gap: '12px' }}>
-              {['Name', 'Email', 'Role', 'Joined', 'Last Active', 'Actions'].map(h => (
-                <div key={h} style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', color: textMuted, letterSpacing: '0.1em', textTransform: 'uppercase' as const }}>{h}</div>
-              ))}
-            </div>
+            {!isMobile && (
+              <div style={{ padding: '12px 22px', borderBottom: `0.5px solid ${tableBorder}`, display: 'grid', gridTemplateColumns: memberCols, gap: '14px' }}>
+                {['Member', 'Plan', 'Joined', 'Last active', 'Actions'].map(h => <div key={h} style={headCell}>{h}</div>)}
+              </div>
+            )}
             {membersLoading ? (
-              <div style={{ padding: '40px', textAlign: 'center', fontFamily: 'var(--font-playfair)', fontStyle: 'italic', color: textMuted }}>Loading members...</div>
-            ) : members.length === 0 ? (
-              <div style={{ padding: '40px', textAlign: 'center', fontFamily: 'var(--font-playfair)', fontStyle: 'italic', color: textMuted }}>No members yet</div>
-            ) : members.map((member, idx) => {
-              const isPendingDelete = pendingDelete?.type === 'member' && pendingDelete.id === member.id
+              <div style={emptyState}>Loading members…</div>
+            ) : visibleMembers.length === 0 ? (
+              <div style={emptyState}>{members.length === 0 ? 'No members yet' : 'No members match this search'}</div>
+            ) : visibleMembers.map((m, idx) => {
+              const isMe = m.id === myId
               return (
-                <div key={member.id} style={{ padding: '14px 24px', borderBottom: idx < members.length - 1 ? `0.5px solid ${tableBorder}` : 'none', display: 'grid', gridTemplateColumns: '2fr 1.5fr 100px 110px 100px 150px', gap: '12px', alignItems: 'center' }}>
-                  <div style={{ fontSize: '13px', fontWeight: '600', color: textPrimary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' as const }}>{member.full_name}</div>
-                  <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' as const }}>{member.email}</div>
+                <div key={m.id} style={{ padding: '13px 22px', borderBottom: idx < visibleMembers.length - 1 ? `0.5px solid ${tableBorder}` : 'none', display: 'grid', gridTemplateColumns: memberCols, gap: isMobile ? '8px' : '14px', alignItems: 'center' }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', fontWeight: 600, color: textPrimary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' as const }}>{m.full_name || 'No name'}{isMe && <span style={{ color: textMuted, fontWeight: 400 }}> (you)</span>}</div>
+                    <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: textMuted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' as const }}>{m.email}</div>
+                  </div>
                   <div>
-                    <select value={member.role} onChange={e => changeRole(member.id, e.target.value)} style={{ background: member.role === 'premium' ? 'rgba(34,197,94,0.1)' : member.role === 'admin' ? 'rgba(43,94,167,0.1)' : 'rgba(245,158,11,0.1)', border: `0.5px solid ${member.role === 'premium' ? 'rgba(34,197,94,0.3)' : member.role === 'admin' ? 'rgba(43,94,167,0.3)' : 'rgba(245,158,11,0.3)'}`, borderRadius: '6px', padding: '4px 8px', fontFamily: 'var(--font-inter)', fontSize: '10px', fontWeight: '700', color: member.role === 'premium' ? '#22c55e' : member.role === 'admin' ? accent : '#f59e0b', cursor: 'pointer', outline: 'none', width: '100%' }}>
+                    <select value={m.role || 'standard'} disabled={isMe} onChange={e => changeRole(m.id, e.target.value)} title={isMe ? 'You cannot change your own role' : 'Change plan'} style={{ ...smallSelect, fontWeight: 600, color: m.role === 'premium' ? BRAND : m.role === 'admin' ? accent : SLATE, opacity: isMe ? 0.6 : 1 }}>
                       <option value="standard">Standard</option>
                       <option value="premium">Premium</option>
                       <option value="admin">Admin</option>
                     </select>
                   </div>
-                  <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted }}>{formatDate(member.created_at)}</div>
-                  <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted }}>{timeAgo(member.last_sign_in_at)}</div>
-                  {/* ── CHANGED: show inline confirm or normal buttons ── */}
-                  <div style={{ display: 'flex', gap: '6px' }}>
-                    {isPendingDelete ? (
-                      <InlineConfirm pd={pendingDelete!} onConfirm={() => confirmDeleteMember(member.id)} />
+                  <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: textMuted }}>{isMobile ? 'Joined ' : ''}{formatDate(m.created_at)}</div>
+                  <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: textMuted }}>{isMobile ? 'Active ' : ''}{timeAgo(m.last_sign_in_at)}</div>
+                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' as const }}>
+                    {isPending('member', m.id) ? (
+                      renderConfirm(`Delete ${m.full_name || 'member'} for good?`, 'Delete', () => deleteMember(m.id))
+                    ) : isPending('password', m.id) ? (
+                      renderConfirm('Give them a new password?', 'Reset', () => resetPassword(m.email))
                     ) : (
                       <>
-                        <button onClick={() => resetSession(member.id, member.full_name)} title="Reset session" style={{ background: 'none', border: `0.5px solid ${cardBorder}`, borderRadius: '6px', padding: '4px 8px', cursor: 'pointer', fontSize: '12px', color: textMuted }}
-                          onMouseEnter={e => { e.currentTarget.style.borderColor = '#f59e0b'; e.currentTarget.style.color = '#f59e0b' }}
-                          onMouseLeave={e => { e.currentTarget.style.borderColor = cardBorder; e.currentTarget.style.color = textMuted }}
-                        >🔄</button>
-                        <button onClick={() => resetPassword(member.email)} title="Reset password" style={{ background: 'none', border: `0.5px solid ${cardBorder}`, borderRadius: '6px', padding: '4px 8px', cursor: 'pointer', fontSize: '12px', color: textMuted }}
-                          onMouseEnter={e => { e.currentTarget.style.borderColor = accent; e.currentTarget.style.color = accent }}
-                          onMouseLeave={e => { e.currentTarget.style.borderColor = cardBorder; e.currentTarget.style.color = textMuted }}
-                        >🔑</button>
-                        <button onClick={() => requestDeleteMember(member)} title="Delete" style={{ background: 'none', border: `0.5px solid ${cardBorder}`, borderRadius: '6px', padding: '4px 8px', cursor: 'pointer', fontSize: '12px', color: textMuted }}
-                          onMouseEnter={e => { e.currentTarget.style.borderColor = '#dc3232'; e.currentTarget.style.color = '#dc3232' }}
-                          onMouseLeave={e => { e.currentTarget.style.borderColor = cardBorder; e.currentTarget.style.color = textMuted }}
-                        >✕</button>
+                        <button onClick={() => resetSession(m.id, m.full_name || m.email)} style={ghostBtn} title="Let them log in on a new device">Reset device</button>
+                        <button onClick={() => setPending({ type: 'password', id: m.id })} style={ghostBtn} title="Generate a new password">New password</button>
+                        {!isMe && <button onClick={() => setPending({ type: 'member', id: m.id })} style={dangerBtn}>Delete</button>}
                       </>
                     )}
                   </div>
@@ -655,113 +687,105 @@ export default function AdminPage() {
               )
             })}
           </div>
+          {!membersLoading && <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: textMuted, marginTop: '10px' }}>Showing {visibleMembers.length} of {members.length} members</div>}
         </div>
       )}
 
+      {/* ═══════════ CONTENT ═══════════ */}
       {activeTab === 'content' && (
         <div>
-          <div style={{ marginBottom: '16px' }}>
-            <button onClick={() => { setShowLessonForm(!showLessonForm); setEditingLesson(null); setForm(f => ({ ...f, title: '', description: '', video_url: '', order_number: '1' })) }} style={{ background: showLessonForm && !editingLesson ? accent : 'none', color: showLessonForm && !editingLesson ? '#ffffff' : accent, fontFamily: 'var(--font-inter)', fontSize: '11px', letterSpacing: '0.1em', textTransform: 'uppercase' as const, padding: '10px 20px', border: `1px solid ${accent}`, cursor: 'pointer', borderRadius: '10px', fontWeight: '700' }}>
-              {showLessonForm && !editingLesson ? '— Cancel' : '+ Add Lesson'}
-            </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '14px', flexWrap: 'wrap' as const }}>
+            <div style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', color: textMuted }}>{courses.length} modules · {totalLessons} lessons. Set each module&apos;s path, then add lessons to it.</div>
+            <button onClick={() => showLessonForm ? setShowLessonForm(false) : openNewLesson()} style={{ ...primaryBtn(), marginLeft: isMobile ? 0 : 'auto' }}>{showLessonForm ? 'Close' : '+ New lesson'}</button>
           </div>
 
           {showLessonForm && (
-            <div style={{ ...card, padding: '28px', marginBottom: '20px', borderTop: `3px solid ${accent}` }}>
-              <div style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', color: accent, letterSpacing: '0.16em', textTransform: 'uppercase' as const, marginBottom: '18px' }}>{editingLesson ? 'Edit Lesson' : 'New Lesson'}</div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '12px' }}>
+            <div style={{ ...card, padding: isMobile ? '18px' : '24px 28px', marginBottom: '14px' }}>
+              <div style={{ ...sectionTitle, fontSize: '18px', marginBottom: '16px' }}>{editingLesson ? 'Edit lesson' : 'New lesson'}</div>
+              <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'minmax(0, 2fr) minmax(0, 1fr)', gap: '12px', marginBottom: '12px' }}>
                 <div>
-                  <label style={{ display: 'block', fontFamily: 'var(--font-inter)', fontSize: '9px', color: textMuted, letterSpacing: '0.1em', textTransform: 'uppercase' as const, marginBottom: '6px' }}>Category</label>
-                  <select value={form.course_id} onChange={e => setForm({ ...form, course_id: e.target.value })} style={{ width: '100%', background: inputBg, border: `0.5px solid ${inputBorder}`, borderRadius: '10px', padding: '10px 12px', fontFamily: 'var(--font-playfair)', fontSize: '13px', color: textPrimary, outline: 'none' }}>
-                    {courses.map(c => <option key={c.id} value={c.id}>{c.icon} {c.title}</option>)}
+                  <label style={labelStyle}>Module</label>
+                  <select value={form.course_id} onChange={e => setForm({ ...form, course_id: e.target.value })} style={selectStyle}>
+                    {courses.map(c => <option key={c.id} value={c.id}>{c.title} · {trackName(c.track)}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontFamily: 'var(--font-inter)', fontSize: '9px', color: textMuted, letterSpacing: '0.1em', textTransform: 'uppercase' as const, marginBottom: '6px' }}>Order</label>
-                  <input type="number" value={form.order_number} onChange={e => setForm({ ...form, order_number: e.target.value })} style={{ width: '100%', background: inputBg, border: `0.5px solid ${inputBorder}`, borderRadius: '10px', padding: '10px 12px', fontFamily: 'var(--font-playfair)', fontSize: '13px', color: textPrimary, outline: 'none' }} />
+                  <label style={labelStyle}>Position</label>
+                  <input type="number" min={1} value={form.order_number} onChange={e => setForm({ ...form, order_number: e.target.value })} style={inputStyle} />
                 </div>
               </div>
               <div style={{ marginBottom: '12px' }}>
-                <label style={{ display: 'block', fontFamily: 'var(--font-inter)', fontSize: '9px', color: textMuted, letterSpacing: '0.1em', textTransform: 'uppercase' as const, marginBottom: '6px' }}>Title</label>
-                <input type="text" placeholder="e.g. Understanding Market Structure" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} style={{ width: '100%', background: inputBg, border: `0.5px solid ${inputBorder}`, borderRadius: '10px', padding: '10px 12px', fontFamily: 'var(--font-playfair)', fontSize: '13px', color: textPrimary, outline: 'none' }} />
+                <label style={labelStyle}>Title</label>
+                <input placeholder="e.g. Understanding market structure" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} style={inputStyle} />
               </div>
               <div style={{ marginBottom: '12px' }}>
-                <label style={{ display: 'block', fontFamily: 'var(--font-inter)', fontSize: '9px', color: textMuted, letterSpacing: '0.1em', textTransform: 'uppercase' as const, marginBottom: '6px' }}>Description</label>
-                <textarea value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} rows={2} style={{ width: '100%', background: inputBg, border: `0.5px solid ${inputBorder}`, borderRadius: '10px', padding: '10px 12px', fontFamily: 'var(--font-playfair)', fontSize: '13px', color: textPrimary, outline: 'none', resize: 'vertical' as const }} />
+                <label style={labelStyle}>Description <span style={{ textTransform: 'none' as const, letterSpacing: 0, fontWeight: 400 }}>(optional)</span></label>
+                <textarea value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} rows={2} style={{ ...inputStyle, resize: 'vertical' as const }} />
               </div>
-              <div style={{ marginBottom: '20px' }}>
-                <label style={{ display: 'block', fontFamily: 'var(--font-inter)', fontSize: '9px', color: textMuted, letterSpacing: '0.1em', textTransform: 'uppercase' as const, marginBottom: '6px' }}>Video</label>
+              <div style={{ marginBottom: '18px' }}>
+                <label style={labelStyle}>Video</label>
                 {form.video_url ? (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px', background: 'rgba(34,197,94,0.06)', border: '0.5px solid rgba(34,197,94,0.2)', borderRadius: '10px' }}>
-                    <span>✅</span>
-                    <div style={{ flex: 1, fontFamily: 'var(--font-inter)', fontSize: '11px', color: '#22c55e' }}>Video ready</div>
-                    <button onClick={() => setForm(f => ({ ...f, video_url: '' }))} style={{ background: 'none', border: 'none', color: textMuted, cursor: 'pointer' }}>✕</button>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 14px', background: `${GREEN}12`, border: `0.5px solid ${GREEN}55`, borderRadius: '10px' }}>
+                    <span style={{ flex: 1, fontFamily: 'var(--font-inter)', fontSize: '12px', fontWeight: 600, color: GREEN }}>✓ Video uploaded</span>
+                    <button onClick={() => setForm(f => ({ ...f, video_url: '' }))} style={ghostBtn}>Remove</button>
                   </div>
                 ) : (
-                  <button onClick={() => fileRef.current?.click()} disabled={uploading} style={{ width: '100%', padding: '16px', background: inputBg, border: `1px dashed ${inputBorder}`, borderRadius: '10px', cursor: 'pointer', color: textMuted, fontFamily: 'var(--font-inter)', fontSize: '12px' }}>
-                    {uploading ? 'Uploading...' : '🎬 Click to upload video'}
+                  <button onClick={() => fileRef.current?.click()} disabled={uploading} style={{ width: '100%', padding: '18px', background: inputBg, border: `1px dashed ${inputBorder}`, borderRadius: '10px', cursor: uploading ? 'wait' : 'pointer', color: textMuted, fontFamily: 'var(--font-inter)', fontSize: '13px' }}>
+                    {uploading ? 'Uploading… keep this page open' : 'Click to upload a video file'}
                   </button>
                 )}
+                {uploadError && <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: RED, marginTop: '8px' }}>{uploadError}</div>}
                 <input ref={fileRef} type="file" accept="video/*" style={{ display: 'none' }} onChange={async e => { const file = e.target.files?.[0]; if (file) await uploadVideo(file); e.target.value = '' }} />
               </div>
-              <button onClick={saveLesson} disabled={saving || !form.title} style={{ background: accent, color: '#ffffff', fontFamily: 'var(--font-inter)', fontSize: '11px', letterSpacing: '0.1em', textTransform: 'uppercase' as const, padding: '12px 28px', border: 'none', cursor: 'pointer', borderRadius: '10px', fontWeight: '700', opacity: saving || !form.title ? 0.6 : 1 }}>
-                {saving ? 'Saving...' : editingLesson ? 'Update Lesson →' : 'Save Lesson →'}
-              </button>
+              <div style={{ display: 'flex', gap: '10px' }}>
+                <button onClick={saveLesson} disabled={savingLesson || uploading || !form.title} style={primaryBtn(!savingLesson && !uploading && !!form.title)}>{savingLesson ? 'Saving…' : editingLesson ? 'Save changes' : 'Add lesson'}</button>
+                <button onClick={() => { setShowLessonForm(false); setEditingLesson(null) }} style={{ ...ghostBtn, padding: '10px 16px' }}>Cancel</button>
+              </div>
             </div>
           )}
 
           {contentLoading ? (
-            <div style={{ padding: '40px', textAlign: 'center', fontFamily: 'var(--font-playfair)', fontStyle: 'italic', color: textMuted }}>Loading...</div>
+            <div style={emptyState}>Loading…</div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               {courses.map(course => {
                 const courseLessons = lessons.filter(l => l.course_id === course.id).sort((a, b) => a.order_number - b.order_number)
                 return (
                   <div key={course.id} style={{ ...card, overflow: 'hidden' }}>
-                    <div style={{ padding: '16px 24px', borderBottom: `0.5px solid ${tableBorder}`, display: 'flex', alignItems: 'center', gap: '12px' }}>
-                      <span style={{ fontSize: '16px', fontWeight: '700', color: accent }}>{course.icon}</span>
-                      <span style={{ fontSize: '15px', fontWeight: '600', color: textPrimary }}>{course.title}</span>
-                      <select value={course.track || ''} onChange={e => changeCourseTrack(course.id, e.target.value)} title="Which path this course belongs to" style={{ marginLeft: 'auto', background: inputBg, border: `0.5px solid ${inputBorder}`, borderRadius: '6px', padding: '4px 8px', fontFamily: 'var(--font-inter)', fontSize: '10px', fontWeight: '600', color: textPrimary, cursor: 'pointer', outline: 'none' }}>
+                    <div style={{ padding: '14px 22px', borderBottom: courseLessons.length ? `0.5px solid ${tableBorder}` : 'none', display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' as const }}>
+                      <div style={{ flex: 1, minWidth: '180px' }}>
+                        <div style={{ fontFamily: 'var(--font-playfair)', fontSize: '17px', fontWeight: 700, color: textPrimary }}>{course.title}</div>
+                        <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: textMuted }}>{courseLessons.length} {courseLessons.length === 1 ? 'lesson' : 'lessons'}</div>
+                      </div>
+                      <select value={course.track || ''} onChange={e => changeCourseTrack(course.id, e.target.value)} title="Where this module appears on the Courses page" style={{ ...smallSelect, fontWeight: 600, color: course.track ? BRAND : textPrimary }}>
                         <option value="">Core curriculum (everyone)</option>
                         <option value="mauro">Mauro: Quant for Props</option>
                         <option value="oliwier">Oliwier: ICT</option>
                       </select>
-                      <span style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted }}>{courseLessons.length} lessons</span>
+                      <button onClick={() => openNewLesson(course.id)} style={ghostBtn}>+ Lesson</button>
                     </div>
-                    {courseLessons.length === 0 ? (
-                      <div style={{ padding: '24px', fontFamily: 'var(--font-playfair)', fontStyle: 'italic', color: textMuted, textAlign: 'center' as const }}>No lessons yet</div>
-                    ) : courseLessons.map((lesson, idx) => {
-                      const isPendingDelete = pendingDelete?.type === 'lesson' && pendingDelete.id === lesson.id
-                      return (
-                        <div key={lesson.id} style={{ padding: '12px 24px', borderBottom: idx < courseLessons.length - 1 ? `0.5px solid ${tableBorder}` : 'none', display: 'flex', alignItems: 'center', gap: '12px' }}>
-                          <div style={{ display: 'flex', flexDirection: 'column' as const, gap: '2px' }}>
-                            <button onClick={() => moveLesson(lesson, 'up', courseLessons)} disabled={idx === 0} style={{ background: 'none', border: 'none', cursor: idx === 0 ? 'default' : 'pointer', color: idx === 0 ? 'transparent' : textMuted, fontSize: '10px', padding: 0 }}>▲</button>
-                            <button onClick={() => moveLesson(lesson, 'down', courseLessons)} disabled={idx === courseLessons.length - 1} style={{ background: 'none', border: 'none', cursor: idx === courseLessons.length - 1 ? 'default' : 'pointer', color: idx === courseLessons.length - 1 ? 'transparent' : textMuted, fontSize: '10px', padding: 0 }}>▼</button>
-                          </div>
-                          <div style={{ width: '22px', height: '22px', borderRadius: '50%', background: dark ? 'rgba(255,255,255,0.06)' : 'rgba(26,26,26,0.06)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                            <span style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', color: textMuted }}>{lesson.order_number}</span>
-                          </div>
-                          <div style={{ flex: 1 }}>
-                            <div style={{ fontSize: '13px', fontWeight: '600', color: textPrimary }}>{lesson.title}</div>
-                            {lesson.description && <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted }}>{lesson.description}</div>}
-                          </div>
-                          {lesson.video_url && <span style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', color: '#22c55e', background: 'rgba(34,197,94,0.1)', padding: '3px 8px', borderRadius: '4px' }}>▶ Video</span>}
-                          <button onClick={() => startEdit(lesson)} style={{ background: 'none', border: `0.5px solid ${cardBorder}`, borderRadius: '6px', padding: '4px 10px', cursor: 'pointer', fontFamily: 'var(--font-inter)', fontSize: '10px', color: textMuted }}
-                            onMouseEnter={e => { e.currentTarget.style.borderColor = accent; e.currentTarget.style.color = accent }}
-                            onMouseLeave={e => { e.currentTarget.style.borderColor = cardBorder; e.currentTarget.style.color = textMuted }}
-                          >Edit</button>
-                          {/* ── CHANGED ── */}
-                          {isPendingDelete ? (
-                            <InlineConfirm pd={pendingDelete!} onConfirm={() => confirmDeleteLesson(lesson.id)} />
-                          ) : (
-                            <button onClick={() => requestDeleteLesson(lesson)} style={{ background: 'none', border: 'none', color: textMuted, cursor: 'pointer', fontSize: '14px', opacity: 0.5 }}
-                              onMouseEnter={e => { e.currentTarget.style.color = '#dc3232'; e.currentTarget.style.opacity = '1' }}
-                              onMouseLeave={e => { e.currentTarget.style.color = textMuted; e.currentTarget.style.opacity = '0.5' }}
-                            >✕</button>
-                          )}
+                    {courseLessons.map((lesson, idx) => (
+                      <div key={lesson.id} style={{ padding: '11px 22px', borderBottom: idx < courseLessons.length - 1 ? `0.5px solid ${tableBorder}` : 'none', display: 'flex', alignItems: 'center', gap: '12px', flexWrap: isMobile ? 'wrap' as const : 'nowrap' as const }}>
+                        <div style={{ display: 'flex', flexDirection: 'column' as const }}>
+                          <button onClick={() => moveLesson(lesson, 'up', courseLessons)} disabled={idx === 0} title="Move up" style={{ background: 'none', border: 'none', cursor: idx === 0 ? 'default' : 'pointer', color: idx === 0 ? 'transparent' : textMuted, fontSize: '10px', padding: '1px 4px' }}>▲</button>
+                          <button onClick={() => moveLesson(lesson, 'down', courseLessons)} disabled={idx === courseLessons.length - 1} title="Move down" style={{ background: 'none', border: 'none', cursor: idx === courseLessons.length - 1 ? 'default' : 'pointer', color: idx === courseLessons.length - 1 ? 'transparent' : textMuted, fontSize: '10px', padding: '1px 4px' }}>▼</button>
                         </div>
-                      )
-                    })}
+                        <span style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', fontWeight: 600, color: textMuted, width: '22px' }}>{String(idx + 1).padStart(2, '0')}</span>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', fontWeight: 600, color: textPrimary }}>{lesson.title}</div>
+                          {lesson.description && <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: textMuted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' as const }}>{lesson.description}</div>}
+                        </div>
+                        <span style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', fontWeight: 600, color: lesson.video_url ? GREEN : AMBER, whiteSpace: 'nowrap' as const }}>{lesson.video_url ? '● Video' : '○ No video'}</span>
+                        {isPending('lesson', lesson.id) ? (
+                          renderConfirm('Delete this lesson?', 'Delete', () => deleteLesson(lesson.id))
+                        ) : (
+                          <div style={{ display: 'flex', gap: '6px' }}>
+                            <button onClick={() => startEdit(lesson)} style={ghostBtn}>Edit</button>
+                            <button onClick={() => setPending({ type: 'lesson', id: lesson.id })} style={dangerBtn}>Delete</button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
                   </div>
                 )
               })}
@@ -770,50 +794,53 @@ export default function AdminPage() {
         </div>
       )}
 
+      {/* ═══════════ WALL ═══════════ */}
       {activeTab === 'wall' && (
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
-            <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: textMuted }}>{wallPosts.length} posts total · {wallPosts.filter(p => p.is_public).length} public · {wallPosts.filter(p => !p.is_public).length} hidden</div>
-            <input type="text" placeholder="Filter by member name..." value={wallFilter} onChange={e => setWallFilter(e.target.value)} style={{ background: inputBg, border: `0.5px solid ${inputBorder}`, borderRadius: '10px', padding: '8px 14px', fontFamily: 'var(--font-inter)', fontSize: '12px', color: textPrimary, outline: 'none', width: '220px' }} />
-          </div>
-          <div style={{ ...card, overflow: 'hidden' }}>
-            <div style={{ padding: '14px 24px', borderBottom: `0.5px solid ${tableBorder}`, display: 'grid', gridTemplateColumns: '80px 1.5fr 2fr 100px 110px 120px', gap: '12px' }}>
-              {['Photo', 'Member', 'Caption', 'Amount', 'Date', 'Actions'].map(h => (
-                <div key={h} style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', color: textMuted, letterSpacing: '0.1em', textTransform: 'uppercase' as const }}>{h}</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '14px', flexWrap: 'wrap' as const }}>
+            <input value={wallSearch} onChange={e => setWallSearch(e.target.value)} placeholder="Search member or caption…" style={{ ...inputStyle, width: isMobile ? '100%' : '260px', background: cardBg }} />
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' as const }}>
+              {([['all', `All ${wallPosts.length}`], ['public', `Public ${wallPosts.filter(p => p.is_public).length}`], ['hidden', `Hidden ${wallPosts.filter(p => !p.is_public).length}`]] as const).map(([k, l]) => (
+                <button key={k} onClick={() => setWallFilter(k)} style={pill(wallFilter === k)}>{l}</button>
               ))}
             </div>
+          </div>
+          <div style={{ ...card, overflow: 'hidden' }}>
+            {!isMobile && (
+              <div style={{ padding: '12px 22px', borderBottom: `0.5px solid ${tableBorder}`, display: 'grid', gridTemplateColumns: wallCols, gap: '14px' }}>
+                {['Image', 'Member', 'Caption', 'Amount', 'Date', 'Actions'].map(h => <div key={h} style={headCell}>{h}</div>)}
+              </div>
+            )}
             {wallLoading ? (
-              <div style={{ padding: '40px', textAlign: 'center', fontFamily: 'var(--font-playfair)', fontStyle: 'italic', color: textMuted }}>Loading posts...</div>
-            ) : filteredWall.length === 0 ? (
-              <div style={{ padding: '40px', textAlign: 'center', fontFamily: 'var(--font-playfair)', fontStyle: 'italic', color: textMuted }}>No posts found</div>
-            ) : filteredWall.map((post, idx) => {
-              const isPendingDelete = pendingDelete?.type === 'wall' && pendingDelete.id === post.id
+              <div style={emptyState}>Loading posts…</div>
+            ) : visibleWall.length === 0 ? (
+              <div style={emptyState}>No posts found</div>
+            ) : visibleWall.map((post, idx) => {
+              const isCert = post.post_type === 'certificate'
               return (
-                <div key={post.id} style={{ padding: '12px 24px', borderBottom: idx < filteredWall.length - 1 ? `0.5px solid ${tableBorder}` : 'none', display: 'grid', gridTemplateColumns: '80px 1.5fr 2fr 100px 110px 120px', gap: '12px', alignItems: 'center', opacity: post.is_public ? 1 : 0.5 }}>
-                  <div style={{ width: '64px', height: '40px', borderRadius: '6px', overflow: 'hidden', background: dark ? 'rgba(255,255,255,0.05)' : 'rgba(26,26,26,0.05)', flexShrink: 0 }}>
-                    {post.screenshot_url ? <img src={post.screenshot_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '16px' }}>📸</div>}
+                <div key={post.id} style={{ padding: '11px 22px', borderBottom: idx < visibleWall.length - 1 ? `0.5px solid ${tableBorder}` : 'none', display: 'grid', gridTemplateColumns: wallCols, gap: isMobile ? '8px' : '14px', alignItems: 'center' }}>
+                  <div style={{ width: '64px', height: '42px', borderRadius: '6px', overflow: 'hidden', background: inputBg, opacity: post.is_public ? 1 : 0.5 }}>
+                    {post.screenshot_url
+                      ? <a href={post.screenshot_url} target="_blank" rel="noopener noreferrer"><img src={post.screenshot_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /></a>
+                      : <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--font-inter)', fontSize: '10px', color: textMuted }}>No image</div>}
                   </div>
-                  <div>
-                    <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', fontWeight: '600', color: textPrimary }}>{profileNames[post.user_id] || 'Member'}</div>
-                    {!post.is_public && <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', color: '#f59e0b', marginTop: '2px' }}>Hidden from wall</div>}
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', fontWeight: 600, color: textPrimary }}>{profileNames[post.user_id] || 'Member'}</div>
+                    <div style={{ display: 'flex', gap: '6px', marginTop: '3px', flexWrap: 'wrap' as const }}>
+                      <span style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', fontWeight: 600, color: isCert ? SLATE : BRAND }}>{isCert ? 'Certificate' : 'Payout'}</span>
+                      {!post.is_public && <span style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', fontWeight: 600, color: AMBER }}>· Hidden</span>}
+                    </div>
                   </div>
-                  <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' as const }}>{post.caption || '—'}</div>
-                  <div style={{ fontFamily: 'var(--font-playfair)', fontSize: '14px', fontWeight: '700', color: '#22c55e' }}>+{usd(post.amount)}</div>
-                  <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted }}>{formatDate(post.created_at)}</div>
-                  {/* ── CHANGED ── */}
-                  <div style={{ display: 'flex', gap: '6px' }}>
-                    {isPendingDelete ? (
-                      <InlineConfirm pd={pendingDelete!} onConfirm={() => confirmDeleteWallPost(post.id)} />
+                  <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: textMuted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' as const }}>{post.caption || '—'}</div>
+                  <div style={{ fontFamily: 'var(--font-playfair)', fontSize: '15px', fontWeight: 700, color: isCert ? textMuted : GREEN }}>{isCert ? '—' : `+${usd(post.amount)}`}</div>
+                  <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: textMuted }}>{formatDate(post.created_at)}</div>
+                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' as const }}>
+                    {isPending('wall', post.id) ? (
+                      renderConfirm('Delete post?', 'Delete', () => deleteWallPost(post.id))
                     ) : (
                       <>
-                        <button onClick={() => toggleWallPost(post)} style={{ background: 'none', border: `0.5px solid ${cardBorder}`, borderRadius: '6px', padding: '4px 8px', cursor: 'pointer', fontSize: '12px', color: textMuted, whiteSpace: 'nowrap' as const }}
-                          onMouseEnter={e => { e.currentTarget.style.borderColor = accent; e.currentTarget.style.color = accent }}
-                          onMouseLeave={e => { e.currentTarget.style.borderColor = cardBorder; e.currentTarget.style.color = textMuted }}
-                        >{post.is_public ? 'Hide' : 'Show'}</button>
-                        <button onClick={() => requestDeleteWallPost(post)} style={{ background: 'none', border: `0.5px solid ${cardBorder}`, borderRadius: '6px', padding: '4px 8px', cursor: 'pointer', fontSize: '12px', color: textMuted }}
-                          onMouseEnter={e => { e.currentTarget.style.borderColor = '#dc3232'; e.currentTarget.style.color = '#dc3232' }}
-                          onMouseLeave={e => { e.currentTarget.style.borderColor = cardBorder; e.currentTarget.style.color = textMuted }}
-                        >✕</button>
+                        <button onClick={() => toggleWallPost(post)} style={ghostBtn}>{post.is_public ? 'Hide' : 'Show'}</button>
+                        <button onClick={() => setPending({ type: 'wall', id: post.id })} style={dangerBtn}>Delete</button>
                       </>
                     )}
                   </div>
@@ -824,67 +851,127 @@ export default function AdminPage() {
         </div>
       )}
 
+      {/* ═══════════ SCHEDULE ═══════════ */}
       {activeTab === 'schedule' && (
-        <div>
-          <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: textMuted, marginBottom: '20px' }}>
-            Edit each day's session. Paste a Discord link to activate the Join Now button for members — clear it to hide it.
+        <div style={{ paddingBottom: unsavedDays > 0 ? '80px' : 0 }}>
+          <div style={{ display: 'flex', alignItems: 'flex-end', gap: '12px', marginBottom: '14px', flexWrap: 'wrap' as const }}>
+            <div style={{ flex: 1, minWidth: '240px' }}>
+              <div style={sectionTitle}>Weekly schedule</div>
+              <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: textMuted, marginTop: '4px' }}>What members see on their homepage each day. Add a Discord link to show the Join button, or leave it empty to hide it.</div>
+            </div>
+            {scheduleSaved && <span style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', fontWeight: 600, color: GREEN }}>Saved ✓</span>}
           </div>
+          {scheduleError && <div style={notice(RED)}>{scheduleError}</div>}
+
           {scheduleLoading ? (
-            <div style={{ padding: '40px', textAlign: 'center', fontFamily: 'var(--font-playfair)', fontStyle: 'italic', color: textMuted }}>Loading schedule...</div>
+            <div style={emptyState}>Loading schedule…</div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column' as const, gap: '10px' }}>
-              {schedule.map(row => {
+            <div style={{ ...card, overflow: 'hidden', marginBottom: '28px' }}>
+              {schedule.map((row, idx) => {
                 const isToday = row.day === todayIndex
-                const hasEdits = !!scheduleEdits[row.day]
-                const isSaving = scheduleSaving === row.day
-                const discordVal = getScheduleValue(row, 'discord_url')
-                const hasLink = !!discordVal
+                const changed = !!scheduleEdits[row.day]
+                const type = scheduleValue(row, 'session_type')
+                const desc = scheduleValue(row, 'description')
+                const link = scheduleValue(row, 'discord_url')
+                const rest = isRestType(type)
+                const clash = rest && /\b(live|call)\b/i.test(desc)
                 return (
-                  <div key={row.id} style={{ ...card, padding: '20px 24px', border: isToday ? `1px solid ${accent}` : `0.5px solid ${cardBorder}`, boxShadow: isToday ? `0 0 0 1px ${accent}20` : cardShadow }}>
-                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '20px' }}>
-                      <div style={{ width: '100px', flexShrink: 0, paddingTop: '8px' }}>
-                        <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', fontWeight: '700', color: isToday ? accent : textPrimary, letterSpacing: '0.06em', textTransform: 'uppercase' as const }}>{DAY_LABELS[row.day]}</div>
-                        {isToday && <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', color: accent, marginTop: '2px' }}>Today</div>}
+                  <div key={row.id} style={{ padding: isMobile ? '16px' : '16px 22px', borderBottom: idx < schedule.length - 1 ? `0.5px solid ${tableBorder}` : 'none', background: changed ? (dark ? 'rgba(43,94,167,0.08)' : 'rgba(43,94,167,0.04)') : 'transparent' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '110px minmax(0, 1.3fr) 110px minmax(0, 1fr) minmax(0, 2fr)', gap: '10px', alignItems: 'end' }}>
+                      <div style={{ paddingBottom: isMobile ? 0 : '9px' }}>
+                        <div style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', fontWeight: 700, color: isToday ? BRAND : textPrimary }}>{DAY_LABELS[row.day]}</div>
+                        {isToday && <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: BRAND }}>Today</div>}
                       </div>
-                      <div style={{ flex: 1, display: 'grid', gridTemplateColumns: '1.2fr 2fr', gap: '12px' }}>
-                        <div>
-                          <label style={{ display: 'block', fontFamily: 'var(--font-inter)', fontSize: '9px', color: textMuted, letterSpacing: '0.1em', textTransform: 'uppercase' as const, marginBottom: '5px' }}>Session Type</label>
-                          <select value={getScheduleValue(row, 'session_type')} onChange={e => updateScheduleEdit(row.day, 'session_type', e.target.value)} style={{ width: '100%', background: inputBg, border: `0.5px solid ${inputBorder}`, borderRadius: '8px', padding: '8px 11px', fontFamily: 'var(--font-inter)', fontSize: '12px', color: textPrimary, outline: 'none', boxSizing: 'border-box' as const, cursor: 'pointer' }}>
-                            <option value="General Group Call">General Group Call</option>
-                            <option value="Live Price Action Reading">Live Price Action Reading</option>
-                            <option value="Weekly Review">Weekly Review</option>
-                            <option value="Sunday Market Breakdown">Sunday Market Breakdown</option>
-                            <option value="Rest & Review">Rest & Review</option>
-                          </select>
-                        </div>
-                        <div>
-                          <label style={{ display: 'block', fontFamily: 'var(--font-inter)', fontSize: '9px', color: textMuted, letterSpacing: '0.1em', textTransform: 'uppercase' as const, marginBottom: '5px' }}>Description</label>
-                          <input type="text" value={getScheduleValue(row, 'description')} onChange={e => updateScheduleEdit(row.day, 'description', e.target.value)} style={{ width: '100%', background: inputBg, border: `0.5px solid ${inputBorder}`, borderRadius: '8px', padding: '8px 11px', fontFamily: 'var(--font-inter)', fontSize: '12px', color: textPrimary, outline: 'none', boxSizing: 'border-box' as const }} />
-                        </div>
-                        <div style={{ gridColumn: '1 / -1' }}>
-                          <label style={{ display: 'block', fontFamily: 'var(--font-inter)', fontSize: '9px', color: textMuted, letterSpacing: '0.1em', textTransform: 'uppercase' as const, marginBottom: '5px' }}>
-                            Discord Link {hasLink && <span style={{ marginLeft: '8px', color: '#22c55e' }}>● Join Now button active</span>}
-                          </label>
-                          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                            <input type="url" placeholder="Paste Discord invite link to enable Join Now button…" value={discordVal} onChange={e => updateScheduleEdit(row.day, 'discord_url', e.target.value)} style={{ flex: 1, background: inputBg, border: `0.5px solid ${hasLink ? 'rgba(34,197,94,0.4)' : inputBorder}`, borderRadius: '8px', padding: '8px 11px', fontFamily: 'var(--font-inter)', fontSize: '12px', color: textPrimary, outline: 'none' }} />
-                            {hasLink && (
-                              <button onClick={() => clearDiscordLink(row)} style={{ background: 'none', border: `0.5px solid ${cardBorder}`, borderRadius: '8px', padding: '8px 12px', cursor: 'pointer', color: textMuted, fontSize: '11px', flexShrink: 0, fontFamily: 'var(--font-inter)' }}
-                                onMouseEnter={e => { e.currentTarget.style.borderColor = '#dc3232'; e.currentTarget.style.color = '#dc3232' }}
-                                onMouseLeave={e => { e.currentTarget.style.borderColor = cardBorder; e.currentTarget.style.color = textMuted }}
-                              >✕ Clear</button>
-                            )}
-                          </div>
-                        </div>
+                      <div>
+                        {(idx === 0 || isMobile) && <label style={labelStyle}>Session</label>}
+                        <select value={type} onChange={e => editSchedule(row.day, 'session_type', e.target.value)} style={selectStyle}>
+                          {[...new Set([type, ...SESSION_TYPES])].filter(Boolean).map(t => <option key={t} value={t}>{t}</option>)}
+                        </select>
                       </div>
-                      <div style={{ flexShrink: 0, paddingTop: '22px' }}>
-                        <button onClick={() => saveScheduleRow(row)} disabled={isSaving || !hasEdits} style={{ background: hasEdits ? accent : 'transparent', color: hasEdits ? '#ffffff' : textMuted, fontFamily: 'var(--font-inter)', fontSize: '11px', fontWeight: '700', letterSpacing: '0.06em', padding: '8px 18px', border: `1px solid ${hasEdits ? accent : cardBorder}`, borderRadius: '8px', cursor: hasEdits ? 'pointer' : 'default', opacity: isSaving ? 0.6 : 1, transition: 'all 0.15s', whiteSpace: 'nowrap' as const }}>
-                          {isSaving ? 'Saving…' : 'Save'}
-                        </button>
+                      <div>
+                        {(idx === 0 || isMobile) && <label style={labelStyle}>Start</label>}
+                        <input type="time" value={scheduleValue(row, 'start_time')} disabled={rest} onChange={e => editSchedule(row.day, 'start_time', e.target.value)} style={{ ...inputStyle, opacity: rest ? 0.4 : 1 }} />
+                      </div>
+                      <div>
+                        {(idx === 0 || isMobile) && <label style={labelStyle}>Time zone</label>}
+                        <select value={scheduleValue(row, 'timezone')} disabled={rest} onChange={e => editSchedule(row.day, 'timezone', e.target.value)} style={{ ...selectStyle, opacity: rest ? 0.4 : 1 }}>
+                          {TIMEZONES.map(z => <option key={z.value} value={z.value}>{z.label}</option>)}
+                        </select>
+                      </div>
+                      <div>
+                        {(idx === 0 || isMobile) && <label style={labelStyle}>Description</label>}
+                        <input value={desc} onChange={e => editSchedule(row.day, 'description', e.target.value)} placeholder="What happens in this session" style={{ ...inputStyle, borderColor: clash ? AMBER : inputBorder }} />
                       </div>
                     </div>
+                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' as const, marginTop: '8px', marginLeft: isMobile ? 0 : '120px' }}>
+                      <input type="url" value={link} onChange={e => editSchedule(row.day, 'discord_url', e.target.value)} placeholder="Discord link (optional, shows the Join button)" style={{ ...inputStyle, flex: 1, minWidth: '220px', fontSize: '12px', borderColor: link ? `${GREEN}88` : inputBorder }} />
+                      {link && <button onClick={() => editSchedule(row.day, 'discord_url', '')} style={ghostBtn}>Remove link</button>}
+                    </div>
+                    {clash && (
+                      <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: AMBER, marginTop: '8px', marginLeft: isMobile ? 0 : '120px' }}>
+                        Check this day: the session is &ldquo;{type}&rdquo; but the description mentions a live call. Members will see it as a rest day.
+                      </div>
+                    )}
                   </div>
                 )
               })}
+            </div>
+          )}
+
+          {/* Special dates (one-off overrides) */}
+          <div style={{ marginBottom: '14px' }}>
+            <div style={sectionTitle}>Special dates</div>
+            <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: textMuted, marginTop: '4px' }}>One-off changes for a single date, like FOMC day or a holiday. On that date it replaces the weekly schedule, and the next day the weekly schedule is back by itself.</div>
+          </div>
+          {!overridesAvailable ? (
+            <div style={{ ...card, padding: '20px', fontFamily: 'var(--font-inter)', fontSize: '12px', color: textMuted }}>Special dates are being set up and will be available soon.</div>
+          ) : (
+            <div style={{ ...card, overflow: 'hidden' }}>
+              {overrides.map(o => (
+                <div key={o.id} style={{ padding: '12px 22px', borderBottom: `0.5px solid ${tableBorder}`, display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' as const }}>
+                  <div style={{ width: '120px', fontFamily: 'var(--font-inter)', fontSize: '13px', fontWeight: 700, color: textPrimary }}>
+                    {new Date(o.date + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
+                  </div>
+                  <div style={{ flex: 1, minWidth: '180px' }}>
+                    <div style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', fontWeight: 600, color: isRestType(o.session_type) ? textMuted : BRAND }}>{o.session_type}{o.start_time && !isRestType(o.session_type) ? ` · ${o.start_time} ${zoneShort(o.timezone)}` : ''}</div>
+                    {o.description && <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: textMuted }}>{o.description}</div>}
+                  </div>
+                  {isPending('override', o.id) ? renderConfirm('Remove this date?', 'Remove', () => deleteOverride(o.id)) : <button onClick={() => setPending({ type: 'override', id: o.id })} style={dangerBtn}>Remove</button>}
+                </div>
+              ))}
+              <div style={{ padding: isMobile ? '16px' : '16px 22px', background: inputBg }}>
+                <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '160px minmax(0, 1.2fr) 110px minmax(0, 1fr)', gap: '10px', alignItems: 'end', marginBottom: '10px' }}>
+                  <div><label style={labelStyle}>Date</label><input type="date" min={localDateKey()} value={overrideForm.date} onChange={e => setOverrideForm({ ...overrideForm, date: e.target.value })} style={{ ...inputStyle, background: cardBg }} /></div>
+                  <div>
+                    <label style={labelStyle}>Session</label>
+                    <select value={overrideForm.session_type} onChange={e => setOverrideForm({ ...overrideForm, session_type: e.target.value })} style={{ ...selectStyle, backgroundColor: cardBg }}>
+                      {SESSION_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+                    </select>
+                  </div>
+                  <div><label style={labelStyle}>Start</label><input type="time" value={overrideForm.start_time} disabled={overrideRest} onChange={e => setOverrideForm({ ...overrideForm, start_time: e.target.value })} style={{ ...inputStyle, background: cardBg, opacity: overrideRest ? 0.4 : 1 }} /></div>
+                  <div>
+                    <label style={labelStyle}>Time zone</label>
+                    <select value={overrideForm.timezone} disabled={overrideRest} onChange={e => setOverrideForm({ ...overrideForm, timezone: e.target.value })} style={{ ...selectStyle, backgroundColor: cardBg, opacity: overrideRest ? 0.4 : 1 }}>
+                      {TIMEZONES.map(z => <option key={z.value} value={z.value}>{z.label}</option>)}
+                    </select>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' as const }}>
+                  <input value={overrideForm.description} onChange={e => setOverrideForm({ ...overrideForm, description: e.target.value })} placeholder="e.g. FOMC day, no trading" style={{ ...inputStyle, background: cardBg, flex: 2, minWidth: '200px' }} />
+                  <input type="url" value={overrideForm.discord_url} onChange={e => setOverrideForm({ ...overrideForm, discord_url: e.target.value })} placeholder="Discord link (optional)" style={{ ...inputStyle, background: cardBg, flex: 1, minWidth: '180px' }} />
+                  <button onClick={addOverride} disabled={!overrideForm.date || savingOverride} style={primaryBtn(!!overrideForm.date && !savingOverride)}>{savingOverride ? 'Adding…' : '+ Add date'}</button>
+                </div>
+                {overrideError && <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: RED, marginTop: '8px' }}>{overrideError}</div>}
+              </div>
+            </div>
+          )}
+
+          {/* One save bar for the whole week */}
+          {unsavedDays > 0 && (
+            <div style={{ position: 'fixed', left: '50%', bottom: '24px', transform: 'translateX(-50%)', zIndex: 50, display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 12px 10px 20px', background: '#0d1e36', borderRadius: '14px', boxShadow: '0 10px 30px rgba(0,0,0,0.25)', maxWidth: 'calc(100vw - 32px)', boxSizing: 'border-box' as const }}>
+              <span style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', color: '#ffffff', whiteSpace: 'nowrap' as const }}>{unsavedDays} {unsavedDays === 1 ? 'day' : 'days'} changed</span>
+              <button onClick={() => setScheduleEdits({})} style={{ ...ghostBtn, color: 'rgba(255,255,255,0.75)', border: '0.5px solid rgba(255,255,255,0.25)' }}>Discard</button>
+              <button onClick={saveSchedule} disabled={scheduleSaving} style={primaryBtn(!scheduleSaving)}>{scheduleSaving ? 'Saving…' : 'Save schedule'}</button>
             </div>
           )}
         </div>

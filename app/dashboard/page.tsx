@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase'
 import { useDarkMode, useIncognito } from '@/lib/hooks'
 import { getTheme } from '@/lib/styles'
 import { usd } from '@/lib/money'
+import { loadTodaySession, sessionTimeLabel, isRestType } from '@/lib/schedule'
 
 // Real time zones, so summer/winter time (GMT/BST, EST/EDT, AEST/AEDT) is always right.
 // `label` is only used for zones without daylight saving, where browsers show "GMT+9" instead of a name.
@@ -52,11 +53,11 @@ const QUOTES = [
 ]
 
 type ScheduleRow = {
-  id: string
-  day: number
   session_type: string
-  description: string
+  description: string | null
   discord_url: string | null
+  start_time?: string | null
+  timezone?: string | null
 }
 
 function CircleGauge({ value, max, color, label, dark }: { value: number; max: number; color: string; label: string; dark: boolean }) {
@@ -109,7 +110,6 @@ export default function DashboardHome() {
   const [isMobile, setIsMobile] = useState(false)
 
   const today = new Date()
-  const todayIndex = (today.getDay() + 6) % 7
 
   const mask: React.CSSProperties = incognito
     ? { filter: 'blur(8px)', userSelect: 'none', transition: 'filter 0.2s', display: 'inline-block' }
@@ -143,7 +143,7 @@ export default function DashboardHome() {
         setStats({ total, pnl, winRate: wins + losses > 0 ? Math.round((wins / (wins + losses)) * 100) : 0, beRate: 0, profitFactor, grossProfit, grossLoss })
       }
     })
-    supabase.from('weekly_schedule').select('*').eq('day', todayIndex).single().then(({ data }) => { if (data) setTodaySession(data) })
+    loadTodaySession().then(data => { if (data) setTodaySession(data) })
   }, [])
 
   useEffect(() => {
@@ -155,7 +155,8 @@ export default function DashboardHome() {
   const dateStr = today.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 
   const sessionType = todaySession?.session_type?.toLowerCase() || 'rest'
-  const isRest = sessionType.includes('rest')
+  const isRest = isRestType(sessionType)
+  const sessionTime = !isRest ? sessionTimeLabel(todaySession?.start_time, todaySession?.timezone) : ''
   const hasJoinLink = !!todaySession?.discord_url
 
   const { bg, cardBg, cardBorder, cardShadow, textPrimary, textMuted, accent } = getTheme(dark)
@@ -204,6 +205,7 @@ export default function DashboardHome() {
                 {isRest ? 'Today' : 'Live today'}
               </div>
               <div style={{ fontSize: '16px', fontWeight: '700', color: isRest ? textMuted : textPrimary, marginBottom: '3px' }}>{todaySession?.session_type || 'Rest & Review'}</div>
+              {sessionTime && <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', fontWeight: 600, color: sc.label, marginBottom: '3px' }}>{sessionTime}</div>}
               <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted, lineHeight: '1.5' }}>{todaySession?.description || 'Recovery and reflection'}</div>
             </div>
             {hasJoinLink && (
@@ -377,6 +379,7 @@ export default function DashboardHome() {
               {isRest ? '—' : 'Live today'}
             </div>
             <div style={{ fontSize: '18px', fontWeight: '700', color: isRest ? textMuted : textPrimary, marginBottom: '4px', lineHeight: 1.2 }}>{todaySession?.session_type || 'Rest & Review'}</div>
+            {sessionTime && <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', fontWeight: 600, color: sc.label, marginBottom: '4px' }}>{sessionTime}</div>}
             <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted, lineHeight: '1.5' }}>{todaySession?.description || 'Recovery, reflection, and preparation'}</div>
           </div>
           {hasJoinLink && (
