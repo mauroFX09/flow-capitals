@@ -24,7 +24,7 @@ export default function Membership() {
           One Program · One Year
           <div style={{ width: '32px', height: '0.5px', background: 'rgba(122,174,232,0.4)' }} />
         </div>
-        <h1 style={{ fontSize: isMobile ? '42px' : '76px', fontWeight: '700', color: '#ffffff', letterSpacing: isMobile ? '-2px' : '-3px', lineHeight: '1.0', margin: '0 auto 28px', maxWidth: '900px' }}>
+        <h1 style={{ fontFamily: 'var(--font-playfair)', fontSize: isMobile ? '42px' : '76px', fontWeight: '700', color: '#ffffff', letterSpacing: isMobile ? '-2px' : '-3px', lineHeight: '1.0', margin: '0 auto 28px', maxWidth: '900px' }}>
           The last trading program<br />you will ever need.
         </h1>
         <p style={{ fontFamily: 'var(--font-inter)', fontStyle: 'italic', fontSize: isMobile ? '15px' : '17px', color: 'rgba(255,255,255,0.45)', lineHeight: '1.8', maxWidth: '480px', margin: '0 auto 48px' }}>

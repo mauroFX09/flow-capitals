@@ -22,6 +22,7 @@ type Course = {
   title: string
   icon: string
   order_number: number
+  track?: string | null
 }
 
 type Lesson = {
@@ -232,6 +233,13 @@ export default function AdminPage() {
 
   function clearDiscordLink(row: ScheduleRow) {
     updateScheduleEdit(row.day, 'discord_url', '')
+  }
+
+  // Which approach a course belongs to (empty = shared Core Curriculum)
+  async function changeCourseTrack(courseId: string, track: string) {
+    const { error } = await supabase.from('courses').update({ track: track || null }).eq('id', courseId)
+    if (error) { alert('Could not save path: ' + error.message); return }
+    setCourses(cs => cs.map(c => c.id === courseId ? { ...c, track: track || null } : c))
   }
 
   async function changeRole(memberId: string, newRole: string) {
@@ -490,7 +498,7 @@ export default function AdminPage() {
         <div style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', color: accent, letterSpacing: '0.18em', textTransform: 'uppercase' as const, marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '10px' }}>
           <div style={{ width: '24px', height: '1px', background: accent }} />Admin Panel
         </div>
-        <h1 style={{ fontSize: '40px', fontWeight: '700', color: textPrimary, letterSpacing: '-1.5px', lineHeight: 1 }}>Admin.</h1>
+        <h1 style={{ fontFamily: 'var(--font-playfair)', fontSize: '40px', fontWeight: '700', color: textPrimary, letterSpacing: '-1.5px', lineHeight: 1 }}>Admin.</h1>
       </div>
 
       {stats && (
@@ -713,7 +721,12 @@ export default function AdminPage() {
                     <div style={{ padding: '16px 24px', borderBottom: `0.5px solid ${tableBorder}`, display: 'flex', alignItems: 'center', gap: '12px' }}>
                       <span style={{ fontSize: '16px', fontWeight: '700', color: accent }}>{course.icon}</span>
                       <span style={{ fontSize: '15px', fontWeight: '600', color: textPrimary }}>{course.title}</span>
-                      <span style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted, marginLeft: 'auto' }}>{courseLessons.length} lessons</span>
+                      <select value={course.track || ''} onChange={e => changeCourseTrack(course.id, e.target.value)} title="Which path this course belongs to" style={{ marginLeft: 'auto', background: inputBg, border: `0.5px solid ${inputBorder}`, borderRadius: '6px', padding: '4px 8px', fontFamily: 'var(--font-inter)', fontSize: '10px', fontWeight: '600', color: textPrimary, cursor: 'pointer', outline: 'none' }}>
+                        <option value="">Core curriculum (everyone)</option>
+                        <option value="mauro">Mauro: Quant for Props</option>
+                        <option value="oliwier">Oliwier: ICT</option>
+                      </select>
+                      <span style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted }}>{courseLessons.length} lessons</span>
                     </div>
                     {courseLessons.length === 0 ? (
                       <div style={{ padding: '24px', fontFamily: 'var(--font-playfair)', fontStyle: 'italic', color: textMuted, textAlign: 'center' as const }}>No lessons yet</div>

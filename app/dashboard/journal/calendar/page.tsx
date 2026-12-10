@@ -5,6 +5,7 @@ import { useDarkMode, useIncognito } from '@/lib/hooks'
 import { getTheme, getCard } from '@/lib/styles'
 import type { Trade } from '@/lib/types'
 import { usd } from '@/lib/money'
+import { winRateExBE } from '@/lib/sessions'
 
 export default function CalendarPage() {
   const dark = useDarkMode()
@@ -33,7 +34,12 @@ export default function CalendarPage() {
     supabase.auth.getSession().then(async ({ data: { session } }) => {
       if (!session) return
       const { data } = await supabase.from('trades').select('*').eq('user_id', session.user.id).order('trade_date', { ascending: true })
-      if (data) setTrades(data)
+      if (data) {
+        setTrades(data)
+        // Open on the month of the most recent trade.
+        const last = data[data.length - 1]?.trade_date
+        if (last) { const [y, m] = last.split('-').map(Number); setCalYear(y); setCalMonth(m - 1) }
+      }
       setLoading(false)
     })
   }, [])
@@ -82,6 +88,13 @@ export default function CalendarPage() {
     if (calMonth === 11) { setCalYear(y => y + 1); setCalMonth(0) } else setCalMonth(m => m + 1)
   }
 
+  function jumpToLastTrade() {
+    const last = trades[trades.length - 1]?.trade_date
+    if (!last) return
+    const [y, m] = last.split('-').map(Number)
+    setSelectedDay(null); setCalYear(y); setCalMonth(m - 1)
+  }
+
   const monthLabel = new Date(calYear, calMonth).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
   const dayLabels = isMobile
     ? ['M','T','W','T','F','S','S','∑']
@@ -93,7 +106,8 @@ export default function CalendarPage() {
   const lossDays = Object.values(dayMap).filter(d => d.pnl < 0).length
 
   const selectedDayData = selectedDay ? dayMap[selectedDay] : null
-  const gridCols = 'repeat(7, 1fr) auto'
+  // Weekend columns are narrower and dimmed, since markets are closed.
+  const gridCols = 'repeat(5, 1fr) 0.6fr 0.6fr auto'
 
   function getWeekPnl(week: (number | null)[]): number {
     return week.reduce<number>((sum, day) => {
@@ -109,7 +123,7 @@ export default function CalendarPage() {
         <div style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', color: accent, letterSpacing: '0.18em', textTransform: 'uppercase' as const, marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '10px' }}>
           <div style={{ width: '24px', height: '1px', background: accent }} />Trading Journal
         </div>
-        <h1 style={{ fontSize: isMobile ? '28px' : '40px', fontWeight: '700', color: textPrimary, letterSpacing: '-1.5px', lineHeight: 1 }}>Calendar.</h1>
+        <h1 style={{ fontFamily: 'var(--font-playfair)', fontSize: isMobile ? '28px' : '40px', fontWeight: '700', color: textPrimary, letterSpacing: '-1.5px', lineHeight: 1 }}>Calendar.</h1>
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px', flexWrap: 'wrap' as const, gap: '12px' }}>
@@ -124,6 +138,7 @@ export default function CalendarPage() {
             {[
               { label: 'Month P&L', value: usd(monthPnl, { sign: true }), color: monthPnl >= 0 ? '#22c55e' : '#dc3232', masked: true },
               { label: 'Trades', value: String(monthTrades.length), color: textPrimary, masked: false },
+              ...(monthTrades.some(t => (t.pnl ?? 0) !== 0) ? [{ label: 'Win Rate', value: `${Math.round(winRateExBE(monthTrades.map(t => t.pnl ?? 0)))}%`, color: winRateExBE(monthTrades.map(t => t.pnl ?? 0)) >= 50 ? '#22c55e' : '#dc3232', masked: false }] : []),
               { label: 'Profit Days', value: String(profitDays), color: '#22c55e', masked: false },
               { label: 'Loss Days', value: String(lossDays), color: '#dc3232', masked: false },
             ].map(stat => (
@@ -139,11 +154,19 @@ export default function CalendarPage() {
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: selectedDayData && !isMobile ? '1fr 300px' : '1fr', gap: '16px', alignItems: 'start' }}>
-        <div style={{ background: cardBg, border: `0.5px solid ${cardBorder}`, borderRadius: '16px', boxShadow: cardShadow, padding: isMobile ? '14px' : '24px' }}>
+        <div style={{ background: cardBg, border: `0.5px solid ${cardBorder}`, borderRadius: '16px', boxShadow: cardShadow, padding: isMobile ? '14px' : '24px', position: 'relative' as const }}>
+          {!loading && monthTrades.length === 0 && (
+            <div style={{ position: 'absolute', inset: 0, zIndex: 2, display: 'flex', flexDirection: 'column' as const, alignItems: 'center', justifyContent: 'center', gap: '14px', background: dark ? 'rgba(12,18,32,0.72)' : 'rgba(255,255,255,0.72)', backdropFilter: 'blur(2px)', borderRadius: '16px', padding: '24px', textAlign: 'center' as const }}>
+              <div style={{ fontFamily: 'var(--font-playfair)', fontStyle: 'italic', fontSize: isMobile ? '16px' : '20px', color: textPrimary }}>No trades logged in {monthLabel}</div>
+              {trades.length > 0 && (
+                <button onClick={jumpToLastTrade} style={{ background: accent, color: '#ffffff', border: 'none', borderRadius: '10px', padding: '10px 20px', fontFamily: 'var(--font-inter)', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}>Jump to last trade →</button>
+              )}
+            </div>
+          )}
 
           <div style={{ display: 'grid', gridTemplateColumns: gridCols, gap: isMobile ? '4px' : '6px', marginBottom: isMobile ? '4px' : '6px' }}>
             {dayLabels.map((d, i) => (
-              <div key={i} style={{ textAlign: 'center' as const, fontFamily: 'var(--font-inter)', fontSize: '9px', color: i === 7 ? accent : textMuted, letterSpacing: '0.08em', textTransform: 'uppercase' as const, padding: '4px 0', fontWeight: i === 7 ? '600' : '400', minWidth: i === 7 ? (isMobile ? '32px' : '72px') : undefined }}>{d}</div>
+              <div key={i} style={{ textAlign: 'center' as const, fontFamily: 'var(--font-inter)', fontSize: '9px', color: i === 7 ? accent : textMuted, opacity: i === 5 || i === 6 ? 0.5 : 1, letterSpacing: '0.08em', textTransform: 'uppercase' as const, padding: '4px 0', fontWeight: i === 7 ? '600' : '400', minWidth: i === 7 ? (isMobile ? '32px' : '72px') : undefined }}>{d}</div>
             ))}
           </div>
 
@@ -158,6 +181,7 @@ export default function CalendarPage() {
                 <div key={wi} style={{ display: 'grid', gridTemplateColumns: gridCols, gap: isMobile ? '4px' : '6px' }}>
                   {week.map((day, di) => {
                     if (!day) return <div key={di} style={{ minHeight: isMobile ? '44px' : '72px' }} />
+                    const isWeekend = di >= 5
                     const data = dayMap[day]
                     const pnl = data?.pnl ?? 0
                     const tradeCount = data?.trades.length ?? 0
@@ -175,12 +199,13 @@ export default function CalendarPage() {
                     if (isLoss)   { cellBg = dark ? 'rgba(220,50,50,0.1)' : 'rgba(220,50,50,0.07)'; borderCol = 'rgba(220,50,50,0.3)'; pnlColor = '#dc3232' }
                     if (isBe)     { cellBg = dark ? 'rgba(148,163,184,0.07)' : 'rgba(148,163,184,0.05)'; borderCol = 'rgba(148,163,184,0.25)'; pnlColor = '#94a3b8' }
                     if (isSelected) borderCol = accent
+                    if (isWeekend && !data) cellBg = dark ? 'rgba(255,255,255,0.015)' : 'rgba(26,26,26,0.025)'
 
                     return (
                       <div
                         key={di}
                         onClick={() => setSelectedDay(selectedDay === day ? null : day)}
-                        style={{ background: cellBg, border: `0.5px solid ${borderCol}`, borderRadius: isMobile ? '8px' : '10px', padding: isMobile ? '6px 4px' : '10px 10px', minHeight: isMobile ? '44px' : '72px', cursor: data ? 'pointer' : 'default', position: 'relative' as const, boxShadow: isToday ? `0 0 0 1.5px ${accent}` : isSelected ? `0 0 0 1.5px ${accent}40` : 'none', transition: 'transform 0.1s ease' }}
+                        style={{ background: cellBg, border: `0.5px solid ${borderCol}`, borderRadius: isMobile ? '8px' : '10px', padding: isMobile ? '6px 4px' : '10px 10px', minHeight: isMobile ? '44px' : '72px', cursor: data ? 'pointer' : 'default', position: 'relative' as const, opacity: isWeekend && !data ? 0.55 : 1, boxShadow: isToday ? `0 0 0 1.5px ${accent}` : isSelected ? `0 0 0 1.5px ${accent}40` : 'none', transition: 'transform 0.1s ease' }}
                         onMouseEnter={e => { if (data) e.currentTarget.style.transform = 'scale(1.02)' }}
                         onMouseLeave={e => { e.currentTarget.style.transform = 'scale(1)' }}
                       >
@@ -202,15 +227,15 @@ export default function CalendarPage() {
                     )
                   })}
 
-                  <div style={{ display: 'flex', flexDirection: 'column' as const, alignItems: 'center', justifyContent: 'center', minHeight: isMobile ? '44px' : '72px', minWidth: isMobile ? '32px' : '72px', borderRadius: isMobile ? '8px' : '10px', border: `0.5px solid ${weekHasTrades ? (weekPnl > 0 ? 'rgba(34,197,94,0.25)' : weekPnl < 0 ? 'rgba(220,50,50,0.25)' : 'rgba(148,163,184,0.2)') : (dark ? 'rgba(255,255,255,0.04)' : 'rgba(26,26,26,0.05)')}`, background: weekHasTrades ? (weekPnl > 0 ? (dark ? 'rgba(34,197,94,0.06)' : 'rgba(34,197,94,0.04)') : weekPnl < 0 ? (dark ? 'rgba(220,50,50,0.06)' : 'rgba(220,50,50,0.04)') : (dark ? 'rgba(148,163,184,0.05)' : 'rgba(148,163,184,0.03)')) : 'transparent', padding: isMobile ? '4px 2px' : '10px 8px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column' as const, alignItems: 'center', justifyContent: 'center', minHeight: isMobile ? '44px' : '72px', minWidth: isMobile ? '40px' : '88px', borderRadius: isMobile ? '8px' : '10px', border: `0.5px solid ${weekHasTrades ? (weekPnl > 0 ? 'rgba(34,197,94,0.25)' : weekPnl < 0 ? 'rgba(220,50,50,0.25)' : 'rgba(148,163,184,0.2)') : (dark ? 'rgba(255,255,255,0.04)' : 'rgba(26,26,26,0.05)')}`, background: weekHasTrades ? (weekPnl > 0 ? (dark ? 'rgba(34,197,94,0.06)' : 'rgba(34,197,94,0.04)') : weekPnl < 0 ? (dark ? 'rgba(220,50,50,0.06)' : 'rgba(220,50,50,0.04)') : (dark ? 'rgba(148,163,184,0.05)' : 'rgba(148,163,184,0.03)')) : 'transparent', padding: isMobile ? '4px 2px' : '10px 8px' }}>
                     {weekHasTrades ? (
                       <>
                         <div style={{ fontFamily: 'var(--font-inter)', fontSize: isMobile ? '9px' : '12px', fontWeight: '700', color: weekColor, letterSpacing: '-0.02em', lineHeight: 1, textAlign: 'center' as const }}>
-                          <span style={mask}>{usd(weekPnl, { sign: true, compact: true })}</span>
+                          <span style={mask}>{usd(weekPnl, { sign: true })}</span>
                         </div>
                         {!isMobile && (
-                          <div style={{ fontFamily: 'var(--font-inter)', fontSize: '8px', color: textMuted, marginTop: '3px', opacity: 0.7 }}>
-                            {tradingDaysInWeek}d
+                          <div style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', color: textMuted, marginTop: '4px' }}>
+                            {tradingDaysInWeek} {tradingDaysInWeek === 1 ? 'day' : 'days'}
                           </div>
                         )}
                       </>
@@ -225,8 +250,8 @@ export default function CalendarPage() {
 
           <div style={{ display: 'flex', gap: '16px', marginTop: '16px', paddingTop: '16px', borderTop: `0.5px solid ${tableBorder}`, flexWrap: 'wrap' as const }}>
             {[{ color: '#22c55e', label: 'Profitable day' }, { color: '#dc3232', label: 'Loss day' }, { color: '#94a3b8', label: 'Breakeven' }].map(item => (
-              <div key={item.label} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontFamily: 'var(--font-inter)', fontSize: '10px', color: textMuted }}>
-                <div style={{ width: '8px', height: '8px', borderRadius: '2px', background: item.color, opacity: 0.7 }} />
+              <div key={item.label} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontFamily: 'var(--font-inter)', fontSize: '12px', fontWeight: 500, color: textPrimary }}>
+                <div style={{ width: '12px', height: '12px', borderRadius: '3px', background: item.color }} />
                 {item.label}
               </div>
             ))}
@@ -253,7 +278,7 @@ export default function CalendarPage() {
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <span style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', fontWeight: '700', color: textPrimary }}>{trade.pair}</span>
-                      <span style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', fontWeight: '700', color: trade.direction === 'long' ? '#22c55e' : '#dc3232', background: trade.direction === 'long' ? 'rgba(34,197,94,0.1)' : 'rgba(220,50,50,0.1)', padding: '2px 6px', borderRadius: '4px' }}>{trade.direction?.toUpperCase()}</span>
+                      <span style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', fontWeight: '700', color: trade.direction === 'long' ? (dark ? '#7aaee8' : '#2B5EA7') : (dark ? '#cbd5e1' : '#475569'), background: trade.direction === 'long' ? 'rgba(43,94,167,0.1)' : 'rgba(71,85,105,0.1)', padding: '2px 6px', borderRadius: '4px' }}>{trade.direction?.toUpperCase()}</span>
                     </div>
                     <span style={{ fontFamily: 'var(--font-inter)', fontSize: '14px', fontWeight: '700', letterSpacing: '-0.02em', color: trade.pnl > 0 ? '#22c55e' : trade.pnl < 0 ? '#dc3232' : textMuted }}>
                       <span style={mask}>{usd(trade.pnl, { sign: true })}</span>
@@ -274,11 +299,6 @@ export default function CalendarPage() {
         )}
       </div>
 
-      {!loading && monthTrades.length === 0 && (
-        <div style={{ textAlign: 'center' as const, padding: '48px', fontFamily: 'var(--font-playfair)', fontStyle: 'italic', color: textMuted, fontSize: '15px' }}>
-          No trades logged in {monthLabel}
-        </div>
-      )}
     </div>
   )
 }

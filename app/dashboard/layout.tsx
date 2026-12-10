@@ -261,6 +261,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [showArrival, setShowArrival] = useState(false)
   const [firstName, setFirstName] = useState('')
   const [checklist, setChecklist] = useState({ profile: false, trade: false, lesson: false, wall: false })
+  const [lessonsPublished, setLessonsPublished] = useState(false)
 
   useEffect(() => {
     const saved = localStorage.getItem('fc-dark-mode')
@@ -294,6 +295,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         supabase.from('wall_posts').select('*', { count: 'exact', head: true }).eq('user_id', session.user.id),
       ])
       setChecklist({ profile: !!(profile?.full_name), trade: (tradeCount || 0) > 0, lesson: (lessonCount || 0) > 0, wall: (wallCount || 0) > 0 })
+      // Only ask members to watch a lesson once at least one lesson is published
+      const { count: publishedLessons } = await supabase.from('lessons').select('*', { count: 'exact', head: true })
+      setLessonsPublished((publishedLessons || 0) > 0)
       setLoading(false)
     })
   }, [router])
@@ -378,7 +382,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const accent = dark ? '#7aaee8' : '#2B5EA7'
   const sidebarWidth = collapsed ? '64px' : '240px'
   // Standard members can't open courses, so the lesson step only counts for Premium.
-  const checklistItems = CHECKLIST_ITEMS.filter(item => item.key !== 'lesson' || isPremium)
+  const checklistItems = CHECKLIST_ITEMS.filter(item => item.key !== 'lesson' || (isPremium && lessonsPublished))
   const doneCount = checklistItems.filter(item => checklist[item.key as keyof typeof checklist]).length
   const allDone = doneCount === checklistItems.length
   const inJournal = pathname.startsWith('/dashboard/journal')
@@ -628,6 +632,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <div style={{
         marginLeft: isMobile ? '0' : sidebarWidth,
         flex: 1,
+        minWidth: 0,
         minHeight: '100vh',
         background: bg,
         transition: 'margin-left 0.25s ease',

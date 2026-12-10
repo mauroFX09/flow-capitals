@@ -137,7 +137,10 @@ export default function DashboardHome() {
         const grossProfit = trades.filter(t => (t.pnl || 0) > 0).reduce((sum, t) => sum + t.pnl, 0)
         const grossLoss = Math.abs(trades.filter(t => (t.pnl || 0) < 0).reduce((sum, t) => sum + t.pnl, 0))
         const profitFactor = grossLoss > 0 ? grossProfit / grossLoss : grossProfit > 0 ? 999 : 0
-        setStats({ total, pnl, winRate: Math.round((wins / total) * 100), beRate: Math.round((be / total) * 100), profitFactor, grossProfit, grossLoss })
+        // Win rate leaves breakeven trades out, like most platforms.
+        const losses = trades.filter(t => (t.pnl || 0) < 0).length
+        void be
+        setStats({ total, pnl, winRate: wins + losses > 0 ? Math.round((wins / (wins + losses)) * 100) : 0, beRate: 0, profitFactor, grossProfit, grossLoss })
       }
     })
     supabase.from('weekly_schedule').select('*').eq('day', todayIndex).single().then(({ data }) => { if (data) setTodaySession(data) })
@@ -188,7 +191,7 @@ export default function DashboardHome() {
       <div style={{ padding: '20px 16px', background: bg, minHeight: '100vh' }}>
         <div style={{ marginBottom: '20px' }}>
           <p style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted, marginBottom: '4px' }}>{dateStr}</p>
-          <h1 style={{ fontSize: '28px', fontWeight: '700', color: textPrimary, letterSpacing: '-1px', lineHeight: 1.1 }}>
+          <h1 style={{ fontFamily: 'var(--font-playfair)', fontSize: '28px', fontWeight: '700', color: textPrimary, letterSpacing: '-1px', lineHeight: 1.1 }}>
             {firstName ? `Hey, ${firstName}.` : 'Welcome back.'}
           </h1>
         </div>
@@ -310,7 +313,7 @@ export default function DashboardHome() {
           <div style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', color: accent, letterSpacing: '0.18em', textTransform: 'uppercase' as const, marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '10px' }}>
             <div style={{ width: '24px', height: '1px', background: accent }} />Member Dashboard
           </div>
-          <h1 style={{ fontSize: '44px', fontWeight: '700', color: textPrimary, letterSpacing: '-1.5px', lineHeight: 1, marginBottom: '6px' }}>
+          <h1 style={{ fontFamily: 'var(--font-playfair)', fontSize: '40px', fontWeight: '700', color: textPrimary, letterSpacing: '-1.5px', lineHeight: 1, marginBottom: '6px' }}>
             Welcome back{firstName ? `, ${firstName}` : ''}.
           </h1>
           <p style={{ fontStyle: 'italic', fontSize: '14px', color: textMuted }}>{dateStr}</p>

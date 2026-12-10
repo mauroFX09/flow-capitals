@@ -33,7 +33,7 @@ export default function UpgradePage() {
           🔒
         </div>
 
-        <h1 style={{ fontSize: '36px', fontWeight: '700', color: textPrimary, letterSpacing: '-1.5px', lineHeight: 1, marginBottom: '12px', textAlign: 'center' as const }}>
+        <h1 style={{ fontFamily: 'var(--font-playfair)', fontSize: '36px', fontWeight: '700', color: textPrimary, letterSpacing: '-1.5px', lineHeight: 1, marginBottom: '12px', textAlign: 'center' as const }}>
           Premium only.
         </h1>
         <p style={{ fontFamily: 'var(--font-playfair)', fontStyle: 'italic', fontSize: '16px', color: textMuted, lineHeight: '1.7', textAlign: 'center' as const, marginBottom: '40px' }}>

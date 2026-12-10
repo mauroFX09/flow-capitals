@@ -6,6 +6,8 @@ import { supabase } from '@/lib/supabase'
 import PrivateImage, { screenshotPath } from '@/components/PrivateImage'
 import { useIncognito } from '@/lib/hooks'
 import { usd } from '@/lib/money'
+import { loadPropAccounts, accountName } from '@/lib/propAccounts'
+import { SESSION_LIST, SESSION_TIMEZONE_LABEL, normalizeSession, winRateExBE } from '@/lib/sessions'
 
 interface Trade {
   id: string
@@ -27,6 +29,7 @@ interface Trade {
   followed_plan: boolean
   created_at: string
   source?: string
+  account?: string | null
 }
 
 const PAIRS = [
@@ -40,8 +43,15 @@ const PAIRS = [
   'US30','NAS100','SPX500',
 ]
 
-const SESSIONS  = ['London', 'New York', 'Asia', 'Overlap']
 const EMOTIONS  = ['Calm', 'Confident', 'Anxious', 'FOMO', 'Revenge', 'Disciplined']
+
+// R multiple for every trade: wins +R, losses -R (-1R when no R was entered), breakeven 0R.
+function formatR(trade: { pnl: number; rr: number | null }) {
+  const r = Math.abs(Number(trade.rr) || 0)
+  if (trade.pnl === 0) return '0R'
+  if (trade.pnl < 0) return `-${r > 0 ? r : 1}R`
+  return r > 0 ? `+${r}R` : '—'
+}
 
 function TradeModal({ trade, dark, onClose, onEdit, onDelete }: {
   trade: Trade; dark: boolean; onClose: () => void; onEdit: () => void; onDelete: () => void
@@ -90,7 +100,7 @@ function TradeModal({ trade, dark, onClose, onEdit, onDelete }: {
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                 <span style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: textMuted }}>{date}</span>
                 <span style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: trade.direction === 'long' ? '#22c55e' : '#dc3232', background: trade.direction === 'long' ? (dark ? 'rgba(34,197,94,0.12)' : 'rgba(34,197,94,0.08)') : (dark ? 'rgba(220,50,50,0.12)' : 'rgba(220,50,50,0.08)'), padding: '3px 8px', borderRadius: '6px' }}>{trade.direction}</span>
-                {trade.session && <span style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted, background: dark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)', padding: '2px 8px', borderRadius: '6px', textTransform: 'capitalize' }}>{trade.session}</span>}
+                {trade.session && <span style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted, background: dark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)', padding: '2px 8px', borderRadius: '6px' }}>{SESSION_LIST.find(x => x.key === normalizeSession(trade.session))?.label ?? trade.session}</span>}
               </div>
             </div>
             <button onClick={onClose} style={{ background: 'none', border: 'none', color: textMuted, cursor: 'pointer', fontSize: '22px', lineHeight: 1, padding: '0 0 0 12px', flexShrink: 0 }}>×</button>
@@ -169,9 +179,10 @@ interface TradeFormProps {
   dark: boolean; editingTrade: Trade | null
   onSave: (data: Partial<Trade>) => Promise<void>; onCancel: () => void
   uploadScreenshot: (file: File) => Promise<string | null>; deleteScreenshot: (url: string) => Promise<void>
+  accounts: string[]
 }
 
-function TradeForm({ dark, editingTrade, onSave, onCancel, uploadScreenshot, deleteScreenshot }: TradeFormProps) {
+function TradeForm({ dark, editingTrade, onSave, onCancel, uploadScreenshot, deleteScreenshot, accounts }: TradeFormProps) {
   const accent      = '#2B5EA7'
   const cardBg      = dark ? '#0d1e36' : '#ffffff'
   const cardBorder  = dark ? 'rgba(255,255,255,0.08)' : 'rgba(26,26,26,0.08)'
@@ -188,6 +199,8 @@ function TradeForm({ dark, editingTrade, onSave, onCancel, uploadScreenshot, del
   const [rr,           setRr]           = useState(editingTrade?.rr  != null ? String(editingTrade.rr)  : '')
   const [notes,        setNotes]        = useState(editingTrade?.notes ?? '')
   const [session,      setSession]      = useState(editingTrade?.session ?? '')
+  const [sessionError, setSessionError] = useState('')
+  const [account,      setAccount]      = useState(editingTrade?.account ?? '')
   const [emotion,      setEmotion]      = useState(editingTrade?.emotion ?? '')
   const [followedPlan, setFollowedPlan] = useState(editingTrade?.followed_plan ?? true)
   const [screenshots,  setScreenshots]  = useState<string[]>(editingTrade?.screenshots ?? [])
@@ -213,8 +226,11 @@ function TradeForm({ dark, editingTrade, onSave, onCancel, uploadScreenshot, del
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    // Session is required for new trades. Older trades without one can still be edited and saved.
+    if (!session && !editingTrade) { setSessionError('Pick a session for this trade.'); return }
+    setSessionError('')
     setSaving(true)
-    await onSave({ pair, direction, trade_date: tradeDate, entry_price: entryPrice ? parseFloat(entryPrice) : null, exit_price: exitPrice ? parseFloat(exitPrice) : null, pnl: parseFloat(pnl) || 0, rr: parseFloat(rr) || 0, notes, screenshots, session, emotion, followed_plan: followedPlan })
+    await onSave({ pair, direction, trade_date: tradeDate, entry_price: entryPrice ? parseFloat(entryPrice) : null, exit_price: exitPrice ? parseFloat(exitPrice) : null, pnl: parseFloat(pnl) || 0, rr: parseFloat(rr) || 0, notes, screenshots, session, emotion, followed_plan: followedPlan, account: account.trim() || null })
     setSaving(false)
   }
 
@@ -254,10 +270,16 @@ function TradeForm({ dark, editingTrade, onSave, onCancel, uploadScreenshot, del
       </div>
 
       <div style={{ marginBottom: '16px' }}>
+        <label style={labelStyle}>Account <span style={{ textTransform: 'none', letterSpacing: 0 }}>(optional, e.g. FTMO 100K)</span></label>
+        <input list="fc-accounts" value={account} onChange={e => setAccount(e.target.value)} placeholder="Which account was this on?" style={inputStyle} maxLength={60} />
+        <datalist id="fc-accounts">{accounts.map(a => <option key={a} value={a} />)}</datalist>
+      </div>
+
+      <div style={{ marginBottom: '16px' }}>
         <label style={labelStyle}>Direction</label>
         <div style={{ display: 'flex', gap: '8px' }}>
-          <button type="button" onClick={() => setDirection('long')} style={pillBtn(direction === 'long', '#16a34a', dark ? 'rgba(34,197,94,0.14)' : 'rgba(22,163,74,0.09)', dark ? 'rgba(34,197,94,0.4)' : 'rgba(22,163,74,0.35)')}>▲ Long</button>
-          <button type="button" onClick={() => setDirection('short')} style={pillBtn(direction === 'short', '#dc3232', dark ? 'rgba(220,50,50,0.14)' : 'rgba(220,50,50,0.09)', dark ? 'rgba(220,50,50,0.4)' : 'rgba(220,50,50,0.35)')}>▼ Short</button>
+          <button type="button" onClick={() => setDirection('long')} style={pillBtn(direction === 'long', dark ? '#7aaee8' : '#2B5EA7', dark ? 'rgba(43,94,167,0.18)' : 'rgba(43,94,167,0.09)', dark ? 'rgba(122,174,232,0.45)' : 'rgba(43,94,167,0.35)')}>▲ Long</button>
+          <button type="button" onClick={() => setDirection('short')} style={pillBtn(direction === 'short', dark ? '#cbd5e1' : '#475569', dark ? 'rgba(148,163,184,0.16)' : 'rgba(71,85,105,0.08)', dark ? 'rgba(148,163,184,0.4)' : 'rgba(71,85,105,0.3)')}>▼ Short</button>
         </div>
       </div>
 
@@ -272,16 +294,16 @@ function TradeForm({ dark, editingTrade, onSave, onCancel, uploadScreenshot, del
       </div>
 
       <div style={{ marginBottom: '16px' }}>
-        <label style={labelStyle}>Session</label>
+        <label style={labelStyle}>Session <span style={{ textTransform: 'none', letterSpacing: 0 }}>(required · times in {SESSION_TIMEZONE_LABEL})</span></label>
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-          {SESSIONS.map(s => {
-            const key    = s.toLowerCase().replace(' ', '')
-            const active = session === key
+          {SESSION_LIST.filter(s => s.key !== 'none').map(({ key, label: s, hours }) => {
+            const active = normalizeSession(session) === key
             return (
-              <button key={s} type="button" onClick={() => setSession(active ? '' : key)} style={{ ...pillBtn(active, accent, dark ? 'rgba(43,94,167,0.18)' : 'rgba(43,94,167,0.09)', dark ? 'rgba(43,94,167,0.5)' : 'rgba(43,94,167,0.35)'), flex: 'none', padding: '8px 16px' }}>{s}</button>
+              <button key={s} type="button" onClick={() => setSession(active ? '' : key)} style={{ ...pillBtn(active, accent, dark ? 'rgba(43,94,167,0.18)' : 'rgba(43,94,167,0.09)', dark ? 'rgba(43,94,167,0.5)' : 'rgba(43,94,167,0.35)'), flex: 'none', padding: '8px 16px' }}>{s}{hours && <span style={{ opacity: 0.6, fontWeight: 400 }}> {hours}</span>}</button>
             )
           })}
         </div>
+        {sessionError && <div style={{ marginTop: '6px', fontFamily: 'var(--font-inter)', fontSize: '11px', color: '#e5534b' }}>{sessionError}</div>}
       </div>
 
       <div style={{ marginBottom: '16px' }}>
@@ -347,6 +369,15 @@ export default function TradesPage() {
   const [error,         setError]         = useState('')
   const [dark,          setDark]          = useState(false)
   const [isMobile,      setIsMobile]      = useState(false)
+  const [search,        setSearch]        = useState('')
+  const [resultFilter,  setResultFilter]  = useState<'all' | 'win' | 'loss' | 'be'>('all')
+  const [fromDate,      setFromDate]      = useState('')
+  const [toDate,        setToDate]        = useState('')
+  const [accountFilter, setAccountFilter] = useState('all')
+  const [propAccountNames, setPropAccountNames] = useState<string[]>([])
+  const [menuId,        setMenuId]        = useState<string | null>(null)
+  const [menuPos,       setMenuPos]       = useState<{ top: number; right: number }>({ top: 0, right: 0 })
+  const [confirmId,     setConfirmId]     = useState<string | null>(null)
 
   useEffect(() => {
     const check = () => setDark(localStorage.getItem('fc-dark-mode') === 'true')
@@ -370,9 +401,20 @@ export default function TradesPage() {
     if (error) setError(error.message)
     else setTrades(data ?? [])
     setLoading(false)
+    const { accounts: props } = await loadPropAccounts(session.user.id)
+    setPropAccountNames(props.map(accountName))
   }, [router])
 
   useEffect(() => { fetchTrades() }, [fetchTrades])
+
+  // Close the ⋯ menu when clicking elsewhere or scrolling.
+  useEffect(() => {
+    if (!menuId) return
+    const close = () => { setMenuId(null); setConfirmId(null) }
+    window.addEventListener('click', close)
+    window.addEventListener('scroll', close, true)
+    return () => { window.removeEventListener('click', close); window.removeEventListener('scroll', close, true) }
+  }, [menuId])
 
   const uploadScreenshot = async (file: File): Promise<string | null> => {
     const { data: { session } } = await supabase.auth.getSession()
@@ -393,11 +435,15 @@ export default function TradesPage() {
   const handleSave = async (formData: Partial<Trade>) => {
     const { data: { session } } = await supabase.auth.getSession()
     if (!session) return
+    // If the database has no "account" column yet, save without it.
+    const withoutAccount = (d: Partial<Trade>) => { const { account: _a, ...rest } = d; void _a; return rest }
     if (editingTrade) {
-      const { error } = await supabase.from('trades').update(formData).eq('id', editingTrade.id)
+      let { error } = await supabase.from('trades').update(formData).eq('id', editingTrade.id)
+      if (error && /account/.test(error.message)) ({ error } = await supabase.from('trades').update(withoutAccount(formData)).eq('id', editingTrade.id))
       if (error) { setError(error.message); return }
     } else {
-      const { error } = await supabase.from('trades').insert({ ...formData, user_id: session.user.id, source: 'manual' })
+      let { error } = await supabase.from('trades').insert({ ...formData, user_id: session.user.id, source: 'manual' })
+      if (error && /account/.test(error.message)) ({ error } = await supabase.from('trades').insert({ ...withoutAccount(formData), user_id: session.user.id, source: 'manual' }))
       if (error) { setError(error.message); return }
     }
     setShowForm(false); setEditingTrade(null); setSelectedTrade(null)
@@ -413,7 +459,7 @@ export default function TradesPage() {
   const totalPnl     = trades.reduce((s, t) => s + (t.pnl || 0), 0)
   const wins         = trades.filter(t => t.pnl > 0)
   const losses       = trades.filter(t => t.pnl < 0)
-  const winRate      = trades.length > 0 ? (wins.length / trades.length) * 100 : 0
+  const winRate      = winRateExBE(trades.map(t => t.pnl || 0))
   const winRateRound = Math.round(winRate * 100) / 100
   const grossProfit  = wins.reduce((s, t) => s + t.pnl, 0)
   const grossLoss    = Math.abs(losses.reduce((s, t) => s + t.pnl, 0))
@@ -425,6 +471,20 @@ export default function TradesPage() {
     .sort((a, b) => new Date(a.trade_date + 'T12:00:00').getTime() - new Date(b.trade_date + 'T12:00:00').getTime())
     .reduce<number[]>((acc, t) => { acc.push((acc[acc.length - 1] ?? 0) + (t.pnl || 0)); return acc }, [])
 
+  // Account suggestions: the prop accounts saved on the Profile page, plus any name already used on a trade
+  const accounts = Array.from(new Set([...propAccountNames, ...trades.map(t => (t.account ?? '').trim())].filter(Boolean))).sort()
+  const filteredTrades = trades.filter(t => {
+    if (search && !t.pair.toLowerCase().replace('/', '').includes(search.toLowerCase().replace('/', '').trim())) return false
+    if (resultFilter === 'win' && !(t.pnl > 0)) return false
+    if (resultFilter === 'loss' && !(t.pnl < 0)) return false
+    if (resultFilter === 'be' && t.pnl !== 0) return false
+    if (fromDate && t.trade_date < fromDate) return false
+    if (toDate && t.trade_date > toDate) return false
+    if (accountFilter !== 'all' && (t.account ?? '').trim() !== accountFilter) return false
+    return true
+  })
+  const filtersActive = !!search || resultFilter !== 'all' || !!fromDate || !!toDate || accountFilter !== 'all'
+
   const accent      = '#2B5EA7'
   const cardBg      = dark ? '#0d1e36' : '#ffffff'
   const cardBorder  = dark ? 'rgba(255,255,255,0.08)' : 'rgba(26,26,26,0.08)'
@@ -433,6 +493,8 @@ export default function TradesPage() {
   const textMuted   = dark ? 'rgba(255,255,255,0.4)' : 'rgba(26,26,26,0.4)'
   const pageBg      = dark ? '#071428' : '#f4f4f6'
   const divider     = dark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)'
+  const filterInput: React.CSSProperties = { background: cardBg, border: `0.5px solid ${cardBorder}`, borderRadius: '10px', padding: '8px 12px', fontFamily: 'var(--font-inter)', fontSize: '12px', color: textPrimary, outline: 'none', colorScheme: dark ? 'dark' : 'light' }
+  const menuItem = (color: string): React.CSSProperties => ({ display: 'block', width: '100%', textAlign: 'left', background: 'none', border: 'none', borderRadius: '7px', padding: '9px 12px', fontFamily: 'var(--font-inter)', fontSize: '12px', fontWeight: 600, color, cursor: 'pointer' })
   const pnlColor    = totalPnl > 0 ? '#22c55e' : totalPnl < 0 ? '#dc3232' : textPrimary
   const pfColor     = profitFactor >= 1.5 ? '#22c55e' : profitFactor >= 1 ? accent : profitFactor === 0 ? textMuted : '#dc3232'
   const wrColor     = winRate >= 50 ? '#22c55e' : '#dc3232'
@@ -442,11 +504,12 @@ export default function TradesPage() {
     const pts = cumulativePnlPoints
     if (pts.length < 2) return null
     const W = 160, H = 52
-    const min = Math.min(0, ...pts), max = Math.max(0, ...pts), range = max - min || 1
+    // Starts at the first trade; the scale fits the line instead of always including $0.
+    const min = Math.min(...pts), max = Math.max(...pts), range = max - min || 1
     const toX = (i: number) => (i / (pts.length - 1)) * W
     const toY = (v: number) => H - 4 - ((v - min) / range) * (H - 10)
     const line = pts.map((v, i) => `${i === 0 ? 'M' : 'L'} ${toX(i).toFixed(1)} ${toY(v).toFixed(1)}`).join(' ')
-    const area = `${line} L ${W} ${toY(0).toFixed(1)} L 0 ${toY(0).toFixed(1)} Z`
+    const area = `${line} L ${W} ${H} L 0 ${H} Z`
     const color = pts[pts.length - 1] >= 0 ? '#22c55e' : '#dc3232'
     return (
       <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ display: 'block', overflow: 'visible' }}>
@@ -572,7 +635,7 @@ export default function TradesPage() {
       )}
 
       {(showForm || editingTrade) && (
-        <TradeForm dark={dark} editingTrade={editingTrade} onSave={handleSave} onCancel={() => { setShowForm(false); setEditingTrade(null) }} uploadScreenshot={uploadScreenshot} deleteScreenshot={deleteScreenshot} />
+        <TradeForm dark={dark} editingTrade={editingTrade} onSave={handleSave} onCancel={() => { setShowForm(false); setEditingTrade(null) }} uploadScreenshot={uploadScreenshot} deleteScreenshot={deleteScreenshot} accounts={accounts} />
       )}
 
       {loading ? (
@@ -583,12 +646,38 @@ export default function TradesPage() {
           <div style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', color: textMuted }}>Log your first trade to get started</div>
         </div>
       ) : trades.length > 0 ? (
+        <>
+        {/* Filters */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', marginBottom: '12px' }}>
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search pair…" style={{ ...filterInput, width: isMobile ? '100%' : '160px' }} />
+          <select value={resultFilter} onChange={e => setResultFilter(e.target.value as typeof resultFilter)} style={filterInput}>
+            <option value="all">All results</option>
+            <option value="win">Wins</option>
+            <option value="loss">Losses</option>
+            <option value="be">Breakeven</option>
+          </select>
+          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted }}>
+            From <input type="date" value={fromDate} onChange={e => setFromDate(e.target.value)} style={filterInput} />
+          </label>
+          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted }}>
+            To <input type="date" value={toDate} onChange={e => setToDate(e.target.value)} style={filterInput} />
+          </label>
+          {accounts.length > 0 && (
+            <select value={accountFilter} onChange={e => setAccountFilter(e.target.value)} style={filterInput}>
+              <option value="all">All accounts</option>
+              {accounts.map(a => <option key={a} value={a}>{a}</option>)}
+            </select>
+          )}
+          {filtersActive && (
+            <button onClick={() => { setSearch(''); setResultFilter('all'); setFromDate(''); setToDate(''); setAccountFilter('all') }} style={{ background: 'none', border: 'none', color: accent, fontFamily: 'var(--font-inter)', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}>Clear filters</button>
+          )}
+        </div>
         <div style={{ background: cardBg, border: `0.5px solid ${cardBorder}`, borderRadius: '18px', boxShadow: cardShadow, overflow: 'hidden' }}>
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '520px' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '760px' }}>
               <thead>
                 <tr style={{ background: dark ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.02)', borderBottom: `1px solid ${divider}` }}>
-                  {[{ label: 'Pair', align: 'left' }, { label: 'Bias', align: 'left' }, { label: 'Result', align: 'left' }, { label: 'Net P&L', align: 'right' }, { label: 'R:R', align: 'left' }, { label: 'Date', align: 'left' }].map(col => (
+                  {[{ label: 'Pair', align: 'left' }, { label: 'Bias', align: 'left' }, { label: 'Result', align: 'left' }, { label: 'Net P&L', align: 'right' }, { label: 'R', align: 'left' }, { label: 'Session', align: 'left' }, { label: 'Account', align: 'left' }, { label: 'Date', align: 'left' }, { label: '', align: 'right' }].map(col => (
                     <th key={col.label} style={{ padding: '13px 20px', fontFamily: 'var(--font-inter)', fontSize: '10px', fontWeight: 700, color: textMuted, textTransform: 'uppercase', letterSpacing: '0.1em', textAlign: col.align as any, whiteSpace: 'nowrap' }}>
                       {col.label}
                     </th>
@@ -596,19 +685,23 @@ export default function TradesPage() {
                 </tr>
               </thead>
               <tbody>
-                {trades.map((trade, i) => {
+                {filteredTrades.length === 0 && (
+                  <tr><td colSpan={9} style={{ padding: '32px 20px', textAlign: 'center', fontFamily: 'var(--font-inter)', fontSize: '13px', color: textMuted }}>No trades match these filters.</td></tr>
+                )}
+                {filteredTrades.map((trade, i) => {
                   const isWin  = trade.pnl > 0
                   const isBE   = trade.pnl === 0
                   const result = isWin ? 'WIN' : isBE ? 'BE' : 'LOSS'
                   const resultColor  = isWin ? '#16a34a' : isBE ? textMuted : '#b91c1c'
                   const resultBg     = isWin ? (dark ? 'rgba(34,197,94,0.14)' : 'rgba(22,163,74,0.09)') : isBE ? (dark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)') : (dark ? 'rgba(220,50,50,0.14)' : 'rgba(185,28,28,0.09)')
                   const resultBorder = isWin ? (dark ? 'rgba(34,197,94,0.25)' : 'rgba(22,163,74,0.2)') : isBE ? cardBorder : (dark ? 'rgba(220,50,50,0.25)' : 'rgba(185,28,28,0.2)')
-                  const biasColor    = trade.direction === 'long' ? '#16a34a' : '#b91c1c'
-                  const biasBg       = trade.direction === 'long' ? (dark ? 'rgba(34,197,94,0.14)' : 'rgba(22,163,74,0.09)') : (dark ? 'rgba(220,50,50,0.14)' : 'rgba(185,28,28,0.09)')
-                  const biasBorder   = trade.direction === 'long' ? (dark ? 'rgba(34,197,94,0.25)' : 'rgba(22,163,74,0.2)') : (dark ? 'rgba(220,50,50,0.25)' : 'rgba(185,28,28,0.2)')
+                  // Bias uses blue (long) and slate (short), so it never looks like a win/loss colour.
+                  const biasColor    = trade.direction === 'long' ? (dark ? '#7aaee8' : '#2B5EA7') : (dark ? '#cbd5e1' : '#475569')
+                  const biasBg       = trade.direction === 'long' ? (dark ? 'rgba(43,94,167,0.18)' : 'rgba(43,94,167,0.08)') : (dark ? 'rgba(148,163,184,0.14)' : 'rgba(71,85,105,0.07)')
+                  const biasBorder   = trade.direction === 'long' ? (dark ? 'rgba(122,174,232,0.3)' : 'rgba(43,94,167,0.22)') : (dark ? 'rgba(148,163,184,0.3)' : 'rgba(71,85,105,0.2)')
                   const tradePnlColor = isWin ? '#16a34a' : isBE ? textMuted : '#b91c1c'
                   const date = new Date(trade.trade_date + 'T12:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
-                  const isLast = i === trades.length - 1
+                  const isLast = i === filteredTrades.length - 1
                   const offPlan    = !trade.followed_plan
                   const rowBaseBg  = offPlan ? (dark ? 'rgba(220,50,50,0.07)' : 'rgba(220,50,50,0.05)') : 'transparent'
                   const rowHoverBg = offPlan ? (dark ? 'rgba(220,50,50,0.13)' : 'rgba(220,50,50,0.09)') : (dark ? 'rgba(255,255,255,0.035)' : 'rgba(43,94,167,0.03)')
@@ -643,12 +736,33 @@ export default function TradesPage() {
                         </span>
                       </td>
                       <td style={{ padding: '16px 20px' }}>
-                        <span style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', color: trade.rr > 0 ? textPrimary : textMuted, fontWeight: trade.rr > 0 ? 600 : 400, whiteSpace: 'nowrap' }}>
-                          {trade.rr > 0 ? `1:${trade.rr}` : '—'}
+                        <span style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', color: tradePnlColor, fontWeight: 600, whiteSpace: 'nowrap' }}>
+                          {formatR(trade)}
                         </span>
                       </td>
                       <td style={{ padding: '16px 20px' }}>
+                        <span style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: normalizeSession(trade.session) === 'none' ? textMuted : textPrimary, whiteSpace: 'nowrap' }}>
+                          {normalizeSession(trade.session) === 'none' ? '—' : (SESSION_LIST.find(x => x.key === normalizeSession(trade.session))?.label ?? trade.session)}
+                        </span>
+                      </td>
+                      <td style={{ padding: '16px 20px' }}>
+                        <span style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: trade.account ? textPrimary : textMuted, whiteSpace: 'nowrap' }}>{trade.account || '—'}</span>
+                      </td>
+                      <td style={{ padding: '16px 20px' }}>
                         <span style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: textMuted, whiteSpace: 'nowrap' }}>{date}</span>
+                      </td>
+                      <td style={{ padding: '8px 12px', textAlign: 'right', position: 'relative' }} onClick={e => e.stopPropagation()}>
+                        <button aria-label="Trade actions" onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setMenuPos({ top: r.bottom + 6, right: window.innerWidth - r.right }); setConfirmId(null); setMenuId(menuId === trade.id ? null : trade.id) }} style={{ background: menuId === trade.id ? (dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)') : 'none', border: `0.5px solid ${cardBorder}`, borderRadius: '8px', width: '32px', height: '28px', cursor: 'pointer', color: textPrimary, fontSize: '16px', lineHeight: 1 }}>⋯</button>
+                        {menuId === trade.id && (
+                          <div style={{ position: 'fixed', right: menuPos.right, top: menuPos.top, zIndex: 50, background: cardBg, border: `0.5px solid ${cardBorder}`, borderRadius: '10px', boxShadow: '0 8px 24px rgba(0,0,0,0.18)', padding: '4px', minWidth: '150px', textAlign: 'left' }}>
+                            <button onClick={() => { setMenuId(null); setEditingTrade(trade); setShowForm(false); window.scrollTo({ top: 0, behavior: 'smooth' }) }} style={menuItem(textPrimary)}>Edit trade</button>
+                            {confirmId === trade.id ? (
+                              <button onClick={() => { setMenuId(null); setConfirmId(null); handleDelete(trade.id) }} style={{ ...menuItem('#ffffff'), background: '#e5534b' }}>Yes, delete it</button>
+                            ) : (
+                              <button onClick={() => setConfirmId(trade.id)} style={menuItem('#e5534b')}>Delete trade</button>
+                            )}
+                          </div>
+                        )}
                       </td>
                     </tr>
                   )
@@ -657,10 +771,11 @@ export default function TradesPage() {
             </table>
           </div>
           <div style={{ padding: '12px 20px', borderTop: `0.5px solid ${divider}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted }}>{trades.length} trade{trades.length !== 1 ? 's' : ''} total</span>
+            <span style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted }}>{filtersActive ? `${filteredTrades.length} of ${trades.length} trades` : `${trades.length} trade${trades.length !== 1 ? 's' : ''} total`}</span>
             <span style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted }}>{wins.length}W · {losses.length}L{trades.filter(t => t.pnl === 0).length > 0 ? ` · ${trades.filter(t => t.pnl === 0).length}BE` : ''}</span>
           </div>
         </div>
+        </>
       ) : null}
 
       {selectedTrade && (

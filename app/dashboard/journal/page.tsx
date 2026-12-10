@@ -6,8 +6,10 @@ import { supabase } from '@/lib/supabase'
 import { useDarkMode, useIncognito } from '@/lib/hooks'
 import type { Trade } from '@/lib/types'
 import { usd } from '@/lib/money'
+import { SESSION_LIST, SESSION_TIMEZONE_LABEL, normalizeSession, winRateExBE } from '@/lib/sessions'
 
 const ACCENT = '#2B5EA7'
+const RED = '#e5534b' // softer than the old #dc3232
 
 function PairIcon({ pair, size = 28 }: { pair: string; size?: number }) {
   const colors: Record<string, string> = {
@@ -101,34 +103,15 @@ function AvgWinLossGauge({ avgWin, avgLoss, dark }: { avgWin: number; avgLoss: n
       <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: '20px' }}>
         <rect x="0" y="4" width={W} height="12" rx="6" fill={dark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)'} />
         <rect x="0" y="4" width={winPct * W} height="12" rx="6" fill="#22c55e" />
-        <rect x={winPct * W} y="4" width={(1 - winPct) * W} height="12" rx="6" fill="#dc3232" />
+        <rect x={winPct * W} y="4" width={(1 - winPct) * W} height="12" rx="6" fill={RED} />
         <circle cx={winPct * W} cy="10" r="7" fill="white" stroke={dark ? '#1a1a1a' : '#f5f5f0'} strokeWidth="2" />
       </svg>
       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', fontFamily: 'var(--font-inter)' }}>
         <span style={{ color: '#22c55e' }}>Avg Win: <span style={mask}>{usd(avgWin)}</span></span>
-        <span style={{ color: '#dc3232' }}>Avg Loss: <span style={mask}>{usd(Math.abs(avgLoss))}</span></span>
+        <span style={{ color: RED }}>Avg Loss: <span style={mask}>{usd(Math.abs(avgLoss))}</span></span>
       </div>
     </div>
   )
-}
-
-function smoothLinePath(pts: { x: number; y: number }[]): string {
-  if (pts.length < 2) return ''
-  let d = `M ${pts[0].x},${pts[0].y}`
-  for (let i = 0; i < pts.length - 1; i++) {
-    const x0 = i > 0 ? pts[i - 1].x : pts[0].x
-    const y0 = i > 0 ? pts[i - 1].y : pts[0].y
-    const x1 = pts[i].x, y1 = pts[i].y
-    const x2 = pts[i + 1].x, y2 = pts[i + 1].y
-    const x3 = i < pts.length - 2 ? pts[i + 2].x : x2
-    const y3 = i < pts.length - 2 ? pts[i + 2].y : y2
-    const cp1x = x1 + (x2 - x0) / 6
-    const cp1y = y1 + (y2 - y0) / 6
-    const cp2x = x2 - (x3 - x1) / 6
-    const cp2y = y2 - (y3 - y1) / 6
-    d += ` C ${cp1x},${cp1y} ${cp2x},${cp2y} ${x2},${y2}`
-  }
-  return d
 }
 
 function PnlChart({ trades, period, dark, card, textPrimary, textMuted, tableBorder }: {
@@ -140,39 +123,37 @@ function PnlChart({ trades, period, dark, card, textPrimary, textMuted, tableBor
 
   function getChartData() {
     if (!trades.length) return []
-    const sorted = [...trades].sort((a, b) => (a.trade_date > b.trade_date ? 1 : -1))
+    // Oldest first; trades on the same day keep the order they were logged.
+    const sorted = [...trades].sort((a, b) =>
+      a.trade_date === b.trade_date
+        ? String((a as any).created_at ?? '').localeCompare(String((b as any).created_at ?? ''))
+        : a.trade_date > b.trade_date ? 1 : -1)
+    const dateOf = (t: Trade) => { const [y, m, d] = t.trade_date.split('-').map(Number); return new Date(y, m - 1, d) }
+    const start = { label: 'Start', val: 0 }
+    let cum = 0
+
     if (period === 'Daily') {
-      const map = new Map<string, number>()
-      sorted.forEach(t => {
-        const [_y, _m, _d] = t.trade_date.split('-').map(Number)
-        const d = new Date(_y, _m - 1, _d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })
-        map.set(d, (map.get(d) || 0) + (t.pnl || 0))
-      })
-      let cum = 0
-      return Array.from(map.entries()).map(([label, val]) => { cum += val; return { label, val: parseFloat(cum.toFixed(2)) } })
+      // One point per trade.
+      return [start, ...sorted.map(t => {
+        cum += t.pnl || 0
+        return { label: dateOf(t).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }), val: Math.round(cum * 100) / 100 }
+      })]
     }
-    if (period === 'Weekly') {
-      const map = new Map<string, number>()
-      sorted.forEach(t => {
-        const [_y, _m, _d] = t.trade_date.split('-').map(Number)
-        const d = new Date(_y, _m - 1, _d)
-        const day = d.getDay()
-        const diff = d.getDate() - day + (day === 0 ? -6 : 1)
-        const mon = new Date(d); mon.setDate(diff)
-        const key = `W${mon.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}`
-        map.set(key, (map.get(key) || 0) + (t.pnl || 0))
-      })
-      let cum = 0
-      return Array.from(map.entries()).map(([label, val]) => { cum += val; return { label, val: parseFloat(cum.toFixed(2)) } })
-    }
+
+    // Weekly / Monthly: one point at the end of each period, running total.
     const map = new Map<string, number>()
     sorted.forEach(t => {
-      const [_y, _m, _d] = t.trade_date.split('-').map(Number)
-      const d = new Date(_y, _m - 1, _d).toLocaleDateString('en-GB', { month: 'short', year: '2-digit' })
-      map.set(d, (map.get(d) || 0) + (t.pnl || 0))
+      const d = dateOf(t)
+      let key: string
+      if (period === 'Weekly') {
+        const mon = new Date(d); mon.setDate(d.getDate() - ((d.getDay() + 6) % 7))
+        key = `W ${mon.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}`
+      } else {
+        key = d.toLocaleDateString('en-GB', { month: 'short', year: '2-digit' })
+      }
+      map.set(key, (map.get(key) || 0) + (t.pnl || 0))
     })
-    let cum = 0
-    return Array.from(map.entries()).map(([label, val]) => { cum += val; return { label, val: parseFloat(cum.toFixed(2)) } })
+    return [start, ...Array.from(map.entries()).map(([label, val]) => { cum += val; return { label, val: Math.round(cum * 100) / 100 } })]
   }
 
   const data = getChartData()
@@ -192,10 +173,11 @@ function PnlChart({ trades, period, dark, card, textPrimary, textMuted, tableBor
   const toY = (v: number) => padT + ((maxV - v) / range) * (H - padT - padB)
   const zeroY = toY(0)
   const points = data.map((d, i) => ({ x: toX(i), y: toY(d.val) }))
-  const linePath = smoothLinePath(points)
+  // Straight lines between points, so the chart never shows values that didn't happen.
+  const linePath = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x},${p.y}`).join(' ')
   const areaPath = linePath + ` L ${toX(data.length - 1)},${zeroY} L ${toX(0)},${zeroY} Z`
   const last = vals[vals.length - 1]
-  const color = last >= 0 ? '#22c55e' : '#dc3232'
+  const color = last >= 0 ? '#22c55e' : RED
   const gradId = `pnlGrad${last >= 0 ? 'g' : 'r'}`
   const ticks = 4
   const tickVals = Array.from({ length: ticks + 1 }, (_, i) => minV + (i / ticks) * (maxV - minV))
@@ -241,13 +223,14 @@ function PnlChart({ trades, period, dark, card, textPrimary, textMuted, tableBor
         <path d={areaPath} fill={`url(#${gradId})`} />
         <path d={linePath} fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
       </g>
+      {points.length <= 60 && points.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r="2.5" fill={color} />)}
       {hover && (
         <g>
           <line x1={hover.x} x2={hover.x} y1={padT} y2={H - padB} stroke={dark ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.15)'} strokeDasharray="4 3" />
           <circle cx={hover.x} cy={hover.y} r="4" fill={color} />
           <rect x={Math.min(hover.x - 44, W - 96)} y={hover.y - 36} width="88" height="28" rx="5" fill={dark ? '#2a2a2a' : '#fff'} stroke={dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'} />
           <text x={Math.min(hover.x, W - 52)} y={hover.y - 24} textAnchor="middle" fontSize="9" fontFamily="var(--font-inter)" fill={textMuted}>{hover.label}</text>
-          <text x={Math.min(hover.x, W - 52)} y={hover.y - 13} textAnchor="middle" fontSize="11" fontFamily="var(--font-inter)" fontWeight="600" fill={hover.val >= 0 ? '#22c55e' : '#dc3232'}>
+          <text x={Math.min(hover.x, W - 52)} y={hover.y - 13} textAnchor="middle" fontSize="11" fontFamily="var(--font-inter)" fontWeight="600" fill={hover.val >= 0 ? '#22c55e' : RED}>
             {usd(hover.val, { sign: true, decimals: 2 })}
           </text>
         </g>
@@ -279,12 +262,12 @@ function SegmentedControl({ options, value, onChange, dark }: {
 }
 
 function ProfitFactorDisplay({ value, dark, textMuted }: { value: number; dark: boolean; textMuted: string }) {
-  const color = value >= 2 ? '#22c55e' : value >= 1 ? ACCENT : value === 0 ? (dark ? 'rgba(255,255,255,0.25)' : '#bbb') : '#dc3232'
+  const color = value >= 2 ? '#22c55e' : value >= 1 ? ACCENT : value === 0 ? (dark ? 'rgba(255,255,255,0.25)' : '#bbb') : RED
   const label = value === Infinity ? 'Perfect' : value >= 2 ? 'Strong' : value >= 1.5 ? 'Good' : value >= 1 ? 'Breakeven+' : value > 0 ? 'Losing' : '—'
   const disp = value === Infinity ? '∞' : value > 0 ? value.toFixed(2) : '—'
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-      <span style={{ fontSize: '32px', fontFamily: 'Georgia, serif', fontWeight: 700, color, lineHeight: 1 }}>{disp}</span>
+      <span style={{ fontSize: '32px', fontFamily: 'var(--font-playfair)', fontWeight: 700, color, lineHeight: 1 }}>{disp}</span>
       <span style={{ fontSize: '11px', fontFamily: 'var(--font-inter)', fontWeight: 600, color, background: `${color}18`, borderRadius: '20px', padding: '3px 10px', whiteSpace: 'nowrap' as const }}>{label}</span>
     </div>
   )
@@ -320,7 +303,7 @@ function WeeklyBarChart({ trades, dark, textMuted, tableBorder }: {
             <stop offset="100%" stopColor="#15803d"/>
           </linearGradient>
           <linearGradient id="wk-red" x1="0" y1="1" x2="0" y2="0">
-            <stop offset="0%" stopColor="#dc2626"/>
+            <stop offset="0%" stopColor={RED}/>
             <stop offset="100%" stopColor="#ef4444"/>
           </linearGradient>
         </defs>
@@ -344,7 +327,7 @@ function WeeklyBarChart({ trades, dark, textMuted, tableBorder }: {
               <rect x={x} y={y} width={bw} height={barH} rx="3" fill={fill} opacity={isHover ? 1 : 0.82} />
               {pnlLabel !== '' && (
                 <text x={x + bw / 2} y={labelY} textAnchor="middle" fontSize="9" fontFamily="var(--font-inter)" fontWeight="700"
-                  fill={d.pnl > 0 ? '#22c55e' : '#dc2626'}>{pnlLabel}</text>
+                  fill={d.pnl > 0 ? '#22c55e' : RED}>{pnlLabel}</text>
               )}
               <text x={x + bw / 2} y={H - padB + 14} textAnchor="middle" fontSize="9" fontFamily="var(--font-inter)" fill={textMuted}>{DAYS[i]}</text>
               {d.count > 0 && (
@@ -356,7 +339,7 @@ function WeeklyBarChart({ trades, dark, textMuted, tableBorder }: {
       </svg>
       {hoverDay !== null && (
         <div style={{ position: 'absolute', top: 0, left: `${(hoverDay / 7) * 100 + 7}%`, background: dark ? '#0d1e36' : '#fff', border: `1px solid ${tableBorder}`, borderRadius: '10px', padding: '10px 14px', fontSize: '11px', fontFamily: 'var(--font-inter)', zIndex: 10, whiteSpace: 'nowrap', boxShadow: '0 4px 16px rgba(0,0,0,0.2)', transform: hoverDay > 4 ? 'translateX(-110%)' : 'none' }}>
-          <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: '3px', color: byDay[hoverDay].pnl >= 0 ? '#22c55e' : '#dc2626' }}>{usd(byDay[hoverDay].pnl, { sign: true, decimals: 2 })}</div>
+          <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: '3px', color: byDay[hoverDay].pnl >= 0 ? '#22c55e' : RED }}>{usd(byDay[hoverDay].pnl, { sign: true, decimals: 2 })}</div>
           <div style={{ color: dark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.45)', fontSize: '10px' }}>{byDay[hoverDay].count} trades · W{byDay[hoverDay].wins} L{byDay[hoverDay].losses}</div>
         </div>
       )}
@@ -371,22 +354,18 @@ function SessionCards({ trades, dark, card, textPrimary, textMuted, tableBorder 
   const mask: React.CSSProperties = incognito
     ? { filter: 'blur(8px)', userSelect: 'none', transition: 'filter 0.2s', display: 'inline-block' }
     : { transition: 'filter 0.2s', display: 'inline-block' }
-  const sessions = [
-    { key: 'london', label: 'London', hours: '2AM – 5AM' },
-    { key: 'ny', label: 'New York', hours: '7AM – 11AM' },
-    { key: 'asia', label: 'Asia', hours: '8PM – 00:00' },
-    { key: 'overlap', label: 'Overlap', hours: null },
-  ]
+  // "No session" only shows when some trades have no session.
+  const sessions = SESSION_LIST.filter(s => s.key !== 'none' || trades.some(t => normalizeSession((t as any).session) === 'none'))
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: `repeat(${sessions.length}, 1fr)`, gap: '12px' }}>
       {sessions.map(sess => {
-        const st = trades.filter(t => (t as any).session === sess.key)
+        const st = trades.filter(t => normalizeSession((t as any).session) === sess.key)
         const pnl = st.reduce((s, t) => s + (t.pnl || 0), 0)
-        const wins = st.filter(t => t.pnl > 0).length
-        const winRate = st.length > 0 ? Math.round((wins / st.length) * 100) : 0
-        const pnlColor = pnl > 0 ? '#22c55e' : pnl < 0 ? '#dc3232' : textMuted
+        const decided = st.filter(t => t.pnl !== 0).length
+        const winRate = Math.round(winRateExBE(st.map(t => t.pnl || 0)))
+        const pnlColor = pnl > 0 ? '#22c55e' : pnl < 0 ? RED : textMuted
         const statusLabel = pnl > 0 ? 'Profitable' : pnl < 0 ? 'Loss' : 'Breakeven'
-        const statusBg = pnl > 0 ? 'rgba(34,197,94,0.1)' : pnl < 0 ? 'rgba(220,50,50,0.1)' : dark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)'
+        const statusBg = pnl > 0 ? 'rgba(34,197,94,0.1)' : pnl < 0 ? 'rgba(229,83,75,0.1)' : dark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)'
         return (
           <div key={sess.key} style={{ background: card, borderRadius: '14px', padding: '18px 16px', border: `1px solid ${tableBorder}` }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
@@ -394,7 +373,7 @@ function SessionCards({ trades, dark, card, textPrimary, textMuted, tableBorder 
                 <SessionIcon session={sess.key} size={30} />
                 <div>
                   <div style={{ fontSize: '13px', fontWeight: 600, color: textPrimary, fontFamily: 'var(--font-inter)' }}>{sess.label}</div>
-                  {sess.hours && <div style={{ fontSize: '10px', color: textMuted, fontFamily: 'var(--font-inter)' }}>{sess.hours}</div>}
+                  {sess.hours && <div style={{ fontSize: '10px', color: textMuted, fontFamily: 'var(--font-inter)' }}>{sess.hours} {SESSION_TIMEZONE_LABEL}</div>}
                 </div>
               </div>
               {st.length > 0 && <span style={{ fontSize: '9px', fontFamily: 'var(--font-inter)', fontWeight: 600, padding: '3px 8px', borderRadius: '20px', background: statusBg, color: pnlColor }}>{statusLabel}</span>}
@@ -404,7 +383,7 @@ function SessionCards({ trades, dark, card, textPrimary, textMuted, tableBorder 
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', fontFamily: 'var(--font-inter)', color: textMuted }}>
               <span>{st.length} trade{st.length !== 1 ? 's' : ''}</span>
-              {st.length > 0 && <span style={{ color: winRate >= 50 ? '#22c55e' : '#dc3232' }}>{winRate}% WR</span>}
+              {decided > 0 && <span style={{ color: winRate >= 50 ? '#22c55e' : RED }}>{winRate}% WR</span>}
             </div>
           </div>
         )
@@ -424,7 +403,7 @@ function MonthlyRecapCard({ recap, dark, card, textPrimary, textMuted, tableBord
   return (
     <div style={{ background: card, borderRadius: '16px', padding: '20px 24px', border: `1px solid ${tableBorder}` }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-        <h3 style={{ margin: 0, fontSize: '15px', fontFamily: 'Georgia, serif', color: textPrimary }}>{recap.month} Recap</h3>
+        <h3 style={{ margin: 0, fontSize: '15px', fontFamily: 'var(--font-playfair)', color: textPrimary }}>{recap.month} Recap</h3>
         <button onClick={onEdit} style={{ background: 'transparent', border: `1px solid ${tableBorder}`, borderRadius: '8px', padding: '4px 12px', cursor: 'pointer', fontSize: '11px', fontFamily: 'var(--font-inter)', color: textMuted }}>Edit</button>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
@@ -457,7 +436,7 @@ function RecapModal({ recap, dark, textPrimary, textMuted, tableBorder, onClose,
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(4px)' }} onClick={onClose}>
       <div style={{ background: dark ? '#0d1e36' : '#fafaf7', borderRadius: '18px', padding: '28px 32px', width: '480px', maxWidth: '94vw', border: `1px solid ${tableBorder}`, boxShadow: '0 20px 60px rgba(0,0,0,0.35)' }} onClick={e => e.stopPropagation()}>
-        <h2 style={{ margin: '0 0 20px', fontFamily: 'Georgia, serif', fontSize: '20px', color: textPrimary }}>Monthly Recap</h2>
+        <h2 style={{ margin: '0 0 20px', fontFamily: 'var(--font-playfair)', fontSize: '20px', color: textPrimary }}>Monthly Recap</h2>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           {fields.map(f => (
             <div key={f.key}>
@@ -502,7 +481,8 @@ export default function JournalDashboard() {
       if (!user) { router.push('/login'); return }
       const [{ data: tradeData }, { data: recapData }] = await Promise.all([
         supabase.from('trades').select('*').eq('user_id', user.id).order('trade_date', { ascending: false }),
-        supabase.from('monthly_recaps').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
+        // Monthly recaps are parked until the monthly_recaps table exists.
+        Promise.resolve({ data: [] as Recap[] }),
       ])
       setTrades((tradeData as Trade[]) || [])
       setRecaps((recapData as Recap[]) || [])
@@ -530,13 +510,13 @@ export default function JournalDashboard() {
   const wins = trades.filter(t => t.pnl > 0)
   const losses = trades.filter(t => t.pnl < 0)
   const be = trades.filter(t => t.pnl === 0)
-  const winRate = trades.length > 0 ? Math.round((wins.length / trades.length) * 100) : 0
+  const winRate = Math.round(winRateExBE(trades.map(t => t.pnl || 0)))
   const avgWin = wins.length > 0 ? wins.reduce((s, t) => s + t.pnl, 0) / wins.length : 0
   const avgLoss = losses.length > 0 ? Math.abs(losses.reduce((s, t) => s + t.pnl, 0) / losses.length) : 0
   const grossProfit = wins.reduce((s, t) => s + t.pnl, 0)
   const grossLoss = Math.abs(losses.reduce((s, t) => s + t.pnl, 0))
   const profitFactor = grossLoss > 0 ? parseFloat((grossProfit / grossLoss).toFixed(2)) : grossProfit > 0 ? Infinity : 0
-  const pnlColor = totalPnl >= 0 ? '#22c55e' : '#dc3232'
+  const pnlColor = totalPnl >= 0 ? '#22c55e' : RED
   const recentTrades = [...trades].sort((a, b) => (b.trade_date > a.trade_date ? 1 : -1)).slice(0, 8)
 
   if (loading) {
@@ -558,9 +538,9 @@ export default function JournalDashboard() {
       </div>
       <div style={{ background: card, borderRadius: '16px', padding: '22px 24px', border: `1px solid ${tableBorder}` }}>
         <div style={{ fontSize: '10px', color: textMuted, fontFamily: 'var(--font-inter)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '14px' }}>Win Rate</div>
-        <div style={{ fontSize: '32px', fontFamily: 'var(--font-inter)', fontWeight: 700, color: winRate >= 50 ? '#22c55e' : '#dc3232', lineHeight: 1, letterSpacing: '-0.02em', marginBottom: '10px' }}>{winRate}%</div>
+        <div style={{ fontSize: '32px', fontFamily: 'var(--font-inter)', fontWeight: 700, color: winRate >= 50 ? '#22c55e' : RED, lineHeight: 1, letterSpacing: '-0.02em', marginBottom: '10px' }}>{winRate}%</div>
         <div style={{ display: 'flex', gap: '6px' }}>
-          {[{ c: '#22c55e', l: `W ${wins.length}` }, { c: '#dc3232', l: `L ${losses.length}` }, { c: textMuted, l: `BE ${be.length}` }].map(b => (
+          {[{ c: '#22c55e', l: `W ${wins.length}` }, { c: RED, l: `L ${losses.length}` }, { c: textMuted, l: `BE ${be.length}` }].map(b => (
             <span key={b.l} style={{ fontSize: '10px', fontFamily: 'var(--font-inter)', color: b.c, background: dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.05)', borderRadius: '6px', padding: '3px 8px' }}>{b.l}</span>
           ))}
         </div>
@@ -572,7 +552,7 @@ export default function JournalDashboard() {
             <span style={mask}>{usd(avgWin)}</span>
           </span>
           <span style={{ fontSize: '28px', fontFamily: 'var(--font-inter)', fontWeight: 300, color: dark ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.15)', lineHeight: 1 }}>/</span>
-          <span style={{ fontSize: '32px', fontFamily: 'var(--font-inter)', fontWeight: 700, color: '#dc3232', lineHeight: 1, letterSpacing: '-0.02em' }}>
+          <span style={{ fontSize: '32px', fontFamily: 'var(--font-inter)', fontWeight: 700, color: RED, lineHeight: 1, letterSpacing: '-0.02em' }}>
             <span style={mask}>{usd(Math.abs(avgLoss))}</span>
           </span>
         </div>
@@ -581,10 +561,10 @@ export default function JournalDashboard() {
       <div style={{ background: card, borderRadius: '16px', padding: '22px 24px', border: `1px solid ${tableBorder}` }}>
         <div style={{ fontSize: '10px', color: textMuted, fontFamily: 'var(--font-inter)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '14px' }}>Profit Factor</div>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginBottom: '10px' }}>
-          <span style={{ fontSize: '32px', fontFamily: 'var(--font-inter)', fontWeight: 700, lineHeight: 1, letterSpacing: '-0.02em', color: profitFactor >= 2 ? '#22c55e' : profitFactor >= 1 ? ACCENT : profitFactor === 0 ? textMuted : '#dc3232' }}>
+          <span style={{ fontSize: '32px', fontFamily: 'var(--font-inter)', fontWeight: 700, lineHeight: 1, letterSpacing: '-0.02em', color: profitFactor >= 2 ? '#22c55e' : profitFactor >= 1 ? ACCENT : profitFactor === 0 ? textMuted : RED }}>
             {profitFactor === Infinity ? '∞' : profitFactor > 0 ? profitFactor.toFixed(2) : '—'}
           </span>
-          <span style={{ fontSize: '11px', fontFamily: 'var(--font-inter)', fontWeight: 600, color: profitFactor >= 2 ? '#22c55e' : profitFactor >= 1 ? ACCENT : '#dc3232', background: `${profitFactor >= 2 ? '#22c55e' : profitFactor >= 1 ? ACCENT : '#dc3232'}18`, borderRadius: '20px', padding: '3px 10px' }}>
+          <span style={{ fontSize: '11px', fontFamily: 'var(--font-inter)', fontWeight: 600, color: profitFactor >= 2 ? '#22c55e' : profitFactor >= 1 ? ACCENT : RED, background: `${profitFactor >= 2 ? '#22c55e' : profitFactor >= 1 ? ACCENT : RED}18`, borderRadius: '20px', padding: '3px 10px' }}>
             {profitFactor === Infinity ? 'Perfect' : profitFactor >= 2 ? 'Strong' : profitFactor >= 1.5 ? 'Good' : profitFactor >= 1 ? 'Breakeven+' : profitFactor > 0 ? 'Losing' : '—'}
           </span>
         </div>
@@ -596,8 +576,7 @@ export default function JournalDashboard() {
   const mobile = (
     <div style={{ minHeight: '100vh', background: pageBg, padding: '20px 16px 40px', boxSizing: 'border-box' as const }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-        <h1 style={{ margin: 0, fontFamily: 'Georgia, serif', fontSize: '28px', fontWeight: 700, color: textPrimary }}>Overview.</h1>
-        <button onClick={() => { setEditingRecap(null); setShowRecapModal(true) }} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: '10px', padding: '8px 14px', fontSize: '12px', fontFamily: 'var(--font-inter)', fontWeight: 600, cursor: 'pointer' }}>+ Recap</button>
+        <h1 style={{ margin: 0, fontFamily: 'var(--font-playfair)', fontSize: '28px', fontWeight: 700, color: textPrimary, letterSpacing: '-1px', lineHeight: 1 }}>Overview.</h1>
       </div>
 
       <div style={{ display: 'flex', background: dark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)', borderRadius: '10px', padding: '3px', marginBottom: '20px' }}>
@@ -617,7 +596,7 @@ export default function JournalDashboard() {
         <div style={{ gridColumn: '1 / -1' }}>
           <div style={{ background: card, borderRadius: '14px', padding: '16px', border: `1px solid ${tableBorder}` }}>
             <div style={{ fontSize: '10px', color: textMuted, fontFamily: 'var(--font-inter)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: '6px' }}>Net P&L</div>
-            <div style={{ fontSize: '32px', fontFamily: 'Georgia, serif', fontWeight: 700, color: pnlColor, marginBottom: '4px' }}>
+            <div style={{ fontSize: '32px', fontFamily: 'var(--font-playfair)', fontWeight: 700, color: pnlColor, marginBottom: '4px' }}>
               <span style={mask}>{usd(totalPnl, { sign: true, decimals: 2 })}</span>
             </div>
             <div style={{ fontSize: '11px', color: textMuted, fontFamily: 'var(--font-inter)' }}>{trades.length} trades</div>
@@ -625,9 +604,9 @@ export default function JournalDashboard() {
         </div>
         <div style={{ background: card, borderRadius: '14px', padding: '14px', border: `1px solid ${tableBorder}` }}>
           <div style={{ fontSize: '10px', color: textMuted, fontFamily: 'var(--font-inter)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: '6px' }}>Win Rate</div>
-          <div style={{ fontSize: '26px', fontFamily: 'Georgia, serif', fontWeight: 700, color: winRate >= 50 ? '#22c55e' : '#dc3232', marginBottom: '6px' }}>{winRate}%</div>
+          <div style={{ fontSize: '26px', fontFamily: 'var(--font-playfair)', fontWeight: 700, color: winRate >= 50 ? '#22c55e' : RED, marginBottom: '6px' }}>{winRate}%</div>
           <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' as const }}>
-            {[{ c: '#22c55e', l: `W ${wins.length}` }, { c: '#dc3232', l: `L ${losses.length}` }, { c: textMuted, l: `BE ${be.length}` }].map(b => (
+            {[{ c: '#22c55e', l: `W ${wins.length}` }, { c: RED, l: `L ${losses.length}` }, { c: textMuted, l: `BE ${be.length}` }].map(b => (
               <span key={b.l} style={{ fontSize: '9px', fontFamily: 'var(--font-inter)', color: b.c, background: dark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)', borderRadius: '5px', padding: '2px 6px' }}>{b.l}</span>
             ))}
           </div>
@@ -640,10 +619,10 @@ export default function JournalDashboard() {
       <div style={{ background: card, borderRadius: '14px', padding: '14px', border: `1px solid ${tableBorder}`, marginBottom: '14px' }}>
         <div style={{ fontSize: '10px', color: textMuted, fontFamily: 'var(--font-inter)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: '8px' }}>Avg Win / Loss</div>
         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-          <span style={{ fontSize: '18px', fontFamily: 'Georgia, serif', fontWeight: 700, color: '#22c55e' }}>
+          <span style={{ fontSize: '18px', fontFamily: 'var(--font-playfair)', fontWeight: 700, color: '#22c55e' }}>
             <span style={mask}>{usd(avgWin)}</span>
           </span>
-          <span style={{ fontSize: '18px', fontFamily: 'Georgia, serif', fontWeight: 700, color: '#dc3232' }}>
+          <span style={{ fontSize: '18px', fontFamily: 'var(--font-playfair)', fontWeight: 700, color: RED }}>
             <span style={mask}>{usd(Math.abs(avgLoss))}</span>
           </span>
         </div>
@@ -663,22 +642,17 @@ export default function JournalDashboard() {
       <div style={{ marginBottom: '14px' }}>
         <div style={{ fontSize: '13px', fontWeight: 600, color: textPrimary, fontFamily: 'var(--font-inter)', marginBottom: '10px' }}>Session Performance</div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-          {[
-            { key: 'london', label: 'London', hours: '2AM – 5AM' },
-            { key: 'ny', label: 'New York', hours: '7AM – 11AM' },
-            { key: 'asia', label: 'Asia', hours: '8PM – 00:00' },
-            { key: 'overlap', label: 'Overlap', hours: null },
-          ].map(sess => {
-            const st = trades.filter(t => (t as any).session === sess.key)
+          {SESSION_LIST.filter(s => s.key !== 'none' || trades.some(t => normalizeSession((t as any).session) === 'none')).map(sess => {
+            const st = trades.filter(t => normalizeSession((t as any).session) === sess.key)
             const pnl = st.reduce((s, t) => s + (t.pnl || 0), 0)
-            const pc = pnl > 0 ? '#22c55e' : pnl < 0 ? '#dc3232' : textMuted
+            const pc = pnl > 0 ? '#22c55e' : pnl < 0 ? RED : textMuted
             return (
               <div key={sess.key} style={{ background: card, borderRadius: '12px', padding: '12px', border: `1px solid ${tableBorder}` }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
                   <SessionIcon session={sess.key} size={24} />
                   <div>
                     <span style={{ fontSize: '12px', fontWeight: 600, color: textPrimary, fontFamily: 'var(--font-inter)' }}>{sess.label}</span>
-                    {sess.hours && <div style={{ fontSize: '9px', color: textMuted, fontFamily: 'var(--font-inter)', marginTop: '1px' }}>{sess.hours}</div>}
+                    {sess.hours && <div style={{ fontSize: '9px', color: textMuted, fontFamily: 'var(--font-inter)', marginTop: '1px' }}>{sess.hours} {SESSION_TIMEZONE_LABEL}</div>}
                   </div>
                 </div>
                 <div style={{ fontSize: '20px', fontFamily: 'var(--font-inter)', fontWeight: 700, color: pc, letterSpacing: '-0.02em' }}>
@@ -703,7 +677,7 @@ export default function JournalDashboard() {
                     <div style={{ fontSize: '10px', color: textMuted, fontFamily: 'var(--font-inter)' }}>{new Date(t.trade_date + 'T12:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}</div>
                   </div>
                 </div>
-                <div style={{ fontSize: '13px', fontFamily: 'Georgia, serif', fontWeight: 700, color: t.pnl >= 0 ? '#22c55e' : '#dc3232' }}>
+                <div style={{ fontSize: '13px', fontFamily: 'var(--font-playfair)', fontWeight: 700, color: t.pnl >= 0 ? '#22c55e' : RED }}>
                   <span style={mask}>{usd(t.pnl, { sign: true, decimals: 2 })}</span>
                 </div>
               </div>
@@ -721,8 +695,7 @@ export default function JournalDashboard() {
   const desktop = (
     <div style={{ minHeight: '100vh', background: pageBg, padding: '36px 40px 56px', boxSizing: 'border-box' as const }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
-        <h1 style={{ margin: 0, fontFamily: 'Georgia, serif', fontSize: '36px', fontWeight: 700, color: textPrimary }}>Overview.</h1>
-        <button onClick={() => { setEditingRecap(null); setShowRecapModal(true) }} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: '10px', padding: '10px 20px', fontSize: '13px', fontFamily: 'var(--font-inter)', fontWeight: 600, cursor: 'pointer' }}>+ Monthly Recap</button>
+        <h1 style={{ margin: 0, fontFamily: 'var(--font-playfair)', fontSize: '40px', fontWeight: 700, color: textPrimary, letterSpacing: '-1.5px', lineHeight: 1 }}>Overview.</h1>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px', marginBottom: '20px' }}>{statCards}</div>
       <div style={{ display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: '16px', marginBottom: '20px' }}>
@@ -759,7 +732,7 @@ export default function JournalDashboard() {
                     <div style={{ fontSize: '10px', color: textMuted, fontFamily: 'var(--font-inter)' }}>{new Date(t.trade_date + 'T12:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}</div>
                   </div>
                 </div>
-                <div style={{ fontSize: '14px', fontFamily: 'var(--font-inter)', fontWeight: 700, letterSpacing: '-0.02em', color: t.pnl >= 0 ? '#22c55e' : '#dc3232' }}>
+                <div style={{ fontSize: '14px', fontFamily: 'var(--font-inter)', fontWeight: 700, letterSpacing: '-0.02em', color: t.pnl >= 0 ? '#22c55e' : RED }}>
                   <span style={mask}>{usd(t.pnl, { sign: true, decimals: 2 })}</span>
                 </div>
               </div>

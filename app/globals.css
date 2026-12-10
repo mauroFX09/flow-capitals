@@ -3,8 +3,9 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
-  --font-playfair: var(--font-playfair), 'Playfair Display', Georgia, serif;
-  --font-inter: var(--font-inter), 'Inter', Arial, sans-serif;
+  /* --font-playfair and --font-inter come from next/font in app/layout.tsx.
+     Redefining them here in terms of themselves made the variables invalid,
+     so headings could fall back to a plain sans-serif font. */
 }
 
 @theme inline {

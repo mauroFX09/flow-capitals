@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { useIncognito } from '@/lib/hooks'
 import { usd } from '@/lib/money'
+import { normalizeSession, winRateExBE } from '@/lib/sessions'
 
 interface Trade {
   id: string
@@ -86,7 +87,7 @@ export default function ReportPage() {
   const months = Object.entries(byMonth)
 
   const profitFactor = grossLoss > 0 ? (grossProfit / grossLoss) : grossProfit > 0 ? Infinity : 0
-  const winRate      = trades.length > 0 ? (wins.length / trades.length) * 100 : 0
+  const winRate      = winRateExBE(trades.map(t => t.pnl || 0))
   const avgWin       = wins.length   > 0 ? grossProfit / wins.length   : 0
   const avgLoss      = losses.length > 0 ? grossLoss   / losses.length : 0
   const expectancy   = wins.length > 0 || losses.length > 0
@@ -295,18 +296,18 @@ export default function ReportPage() {
         <Section title="Session Breakdown">
           {(['london', 'ny', 'asia', 'overlap'] as const).map((sess, idx, arr) => {
             const labels: Record<string, string> = { london: 'London', ny: 'New York', asia: 'Asia', overlap: 'Overlap' }
-            const sessTrades = trades.filter(t => t.session === sess)
+            const sessTrades = trades.filter(t => normalizeSession(t.session) === sess)
             const sessPnl    = sessTrades.reduce((s, t) => s + t.pnl, 0)
             if (sessTrades.length === 0) return null
-            const isLast = idx === arr.length - 1 && trades.filter(t => !t.session).length === 0
+            const isLast = idx === arr.length - 1 && trades.filter(t => normalizeSession(t.session) === 'none').length === 0
             return (
               <Row key={sess} label={`${labels[sess]} (${sessTrades.length})`}
                 value={fmt(sessPnl)} color={sessPnl >= 0 ? green : red} masked last={isLast} />
             )
           })}
-          {trades.filter(t => !t.session).length > 0 && (
-            <Row label={`Untagged (${trades.filter(t => !t.session).length})`}
-              value={fmt(trades.filter(t => !t.session).reduce((s, t) => s + t.pnl, 0))}
+          {trades.filter(t => normalizeSession(t.session) === 'none').length > 0 && (
+            <Row label={`No session (${trades.filter(t => normalizeSession(t.session) === 'none').length})`}
+              value={fmt(trades.filter(t => normalizeSession(t.session) === 'none').reduce((s, t) => s + t.pnl, 0))}
               color={textMuted} masked last />
           )}
         </Section>
