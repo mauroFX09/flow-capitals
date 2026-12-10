@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import PrivateImage, { screenshotPath } from '@/components/PrivateImage'
 import { useIncognito } from '@/lib/hooks'
+import { usd } from '@/lib/money'
 
 interface Trade {
   id: string
@@ -96,7 +97,7 @@ function TradeModal({ trade, dark, onClose, onEdit, onDelete }: {
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1px', background: divider, borderBottom: `0.5px solid ${divider}` }}>
             {[
-              { label: 'P&L', value: `${trade.pnl > 0 ? '+' : ''}€${trade.pnl?.toFixed(0) ?? '—'}`, color: pnlColor, blur: true },
+              { label: 'P&L', value: (trade.pnl == null ? '—' : usd(trade.pnl, { sign: true })), color: pnlColor, blur: true },
               { label: 'R:R', value: trade.rr > 0 ? `1:${trade.rr}` : '—', color: textPrimary, blur: false },
               { label: 'Emotion', value: trade.emotion || '—', color: textPrimary, blur: false }
             ].map(({ label, value, color, blur }) => (
@@ -266,7 +267,7 @@ function TradeForm({ dark, editingTrade, onSave, onCancel, uploadScreenshot, del
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '16px' }}>
-        <div><label style={labelStyle}>P&amp;L (€)</label><input type="number" step="any" value={pnl} onChange={e => setPnl(e.target.value)} placeholder="0.00" style={inputStyle} required /></div>
+        <div><label style={labelStyle}>P&amp;L ($)</label><input type="number" step="any" value={pnl} onChange={e => setPnl(e.target.value)} placeholder="0.00" style={inputStyle} required /></div>
         <div><label style={labelStyle}>Realized R:R</label><input type="number" step="any" value={rr} onChange={e => setRr(e.target.value)} placeholder="0.00" style={inputStyle} /></div>
       </div>
 
@@ -499,7 +500,7 @@ export default function TradesPage() {
               <div style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', color: textMuted, background: dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)', padding: '2px 8px', borderRadius: '20px', fontWeight: 500 }}>{trades.length}</div>
             </div>
             <div style={{ fontFamily: 'var(--font-inter)', fontSize: '28px', fontWeight: 800, color: pnlColor, letterSpacing: '-0.03em', lineHeight: 1, marginBottom: '14px' }}>
-              <span style={mask}>{totalPnl >= 0 ? '+' : ''}€{Math.abs(totalPnl).toFixed(0)}</span>
+              <span style={mask}>{usd(totalPnl, { sign: true })}</span>
             </div>
             <div style={{ marginLeft: '-4px' }}>{renderSparkline()}</div>
           </div>
@@ -528,7 +529,7 @@ export default function TradesPage() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '7px' }}>
                 <span style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: dark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.4)', fontWeight: 500 }}>Avg Win</span>
                 <span style={{ fontFamily: 'var(--font-inter)', fontSize: '16px', color: '#22c55e', fontWeight: 700, letterSpacing: '-0.02em' }}>
-                  <span style={mask}>+€{avgWin.toFixed(0)}</span>
+                  <span style={mask}>+{usd(avgWin)}</span>
                 </span>
               </div>
               <div style={{ height: '8px', background: dark ? 'rgba(255,255,255,0.06)' : '#ececec', borderRadius: '4px', overflow: 'hidden' }}>
@@ -539,7 +540,7 @@ export default function TradesPage() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '7px' }}>
                 <span style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: dark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.4)', fontWeight: 500 }}>Avg Loss</span>
                 <span style={{ fontFamily: 'var(--font-inter)', fontSize: '16px', color: '#dc3232', fontWeight: 700, letterSpacing: '-0.02em' }}>
-                  <span style={mask}>-€{avgLoss.toFixed(0)}</span>
+                  <span style={mask}>-{usd(Math.abs(avgLoss))}</span>
                 </span>
               </div>
               <div style={{ height: '8px', background: dark ? 'rgba(255,255,255,0.06)' : '#ececec', borderRadius: '4px', overflow: 'hidden' }}>
@@ -638,7 +639,7 @@ export default function TradesPage() {
                       </td>
                       <td style={{ padding: '16px 20px', textAlign: 'right' }}>
                         <span style={{ fontFamily: 'var(--font-inter)', fontSize: '14px', fontWeight: 700, color: tradePnlColor, letterSpacing: '-0.02em', whiteSpace: 'nowrap' }}>
-                          <span style={mask}>{trade.pnl > 0 ? '+' : ''}€{trade.pnl?.toFixed(0) ?? '—'}</span>
+                          <span style={mask}>{trade.pnl == null ? '—' : usd(trade.pnl, { sign: true })}</span>
                         </span>
                       </td>
                       <td style={{ padding: '16px 20px' }}>

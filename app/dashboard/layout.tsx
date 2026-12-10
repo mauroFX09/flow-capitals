@@ -298,6 +298,21 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     })
   }, [router])
 
+  // Re-check the "Get started" steps on every page change, so the box hides as soon as all 4 are done.
+  useEffect(() => {
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
+      if (!session) return
+      const uid = session.user.id
+      const [{ data: profile }, { count: tradeCount }, { count: lessonCount }, { count: wallCount }] = await Promise.all([
+        supabase.from('profiles').select('full_name').eq('id', uid).single(),
+        supabase.from('trades').select('*', { count: 'exact', head: true }).eq('user_id', uid),
+        supabase.from('lesson_progress').select('*', { count: 'exact', head: true }).eq('user_id', uid),
+        supabase.from('wall_posts').select('*', { count: 'exact', head: true }).eq('user_id', uid),
+      ])
+      setChecklist({ profile: !!(profile?.full_name), trade: (tradeCount || 0) > 0, lesson: (lessonCount || 0) > 0, wall: (wallCount || 0) > 0 })
+    })
+  }, [pathname])
+
   function toggleDark() {
     const n = !dark
     setDark(n)
@@ -362,8 +377,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const navHover = dark ? 'rgba(255,255,255,0.05)' : 'rgba(26,26,26,0.03)'
   const accent = dark ? '#7aaee8' : '#2B5EA7'
   const sidebarWidth = collapsed ? '64px' : '240px'
-  const allDone = Object.values(checklist).every(Boolean)
-  const doneCount = Object.values(checklist).filter(Boolean).length
+  // Standard members can't open courses, so the lesson step only counts for Premium.
+  const checklistItems = CHECKLIST_ITEMS.filter(item => item.key !== 'lesson' || isPremium)
+  const doneCount = checklistItems.filter(item => checklist[item.key as keyof typeof checklist]).length
+  const allDone = doneCount === checklistItems.length
   const inJournal = pathname.startsWith('/dashboard/journal')
 
   if (loading) return (
@@ -462,19 +479,19 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <div style={{ marginTop: '20px', padding: '14px', background: dark ? 'rgba(43,94,167,0.08)' : 'rgba(43,94,167,0.04)', border: `0.5px solid ${dark ? 'rgba(43,94,167,0.25)' : 'rgba(43,94,167,0.15)'}`, borderRadius: '12px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
                   <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', fontWeight: '700', color: accent, letterSpacing: '0.12em', textTransform: 'uppercase' as const }}>Get Started</div>
-                  <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', color: muted }}>{doneCount}/4</div>
+                  <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', color: muted }}>{doneCount}/{checklistItems.length}</div>
                 </div>
                 <div style={{ height: '3px', background: dark ? 'rgba(255,255,255,0.08)' : 'rgba(26,26,26,0.08)', borderRadius: '2px', marginBottom: '12px', overflow: 'hidden' }}>
-                  <div style={{ height: '100%', background: accent, width: `${(doneCount / 4) * 100}%`, borderRadius: '2px' }} />
+                  <div style={{ height: '100%', background: accent, width: `${(doneCount / checklistItems.length) * 100}%`, borderRadius: '2px' }} />
                 </div>
-                {CHECKLIST_ITEMS.map(item => {
+                {checklistItems.map(item => {
                   const done = checklist[item.key as keyof typeof checklist]
                   return (
                     <a key={item.key} href={done ? '#' : item.href} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 0', textDecoration: 'none' }}>
                       <div style={{ width: '16px', height: '16px', borderRadius: '50%', border: `1.5px solid ${done ? accent : dark ? 'rgba(255,255,255,0.2)' : 'rgba(26,26,26,0.2)'}`, background: done ? accent : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                         {done && <span style={{ color: '#fff', fontSize: '9px', fontWeight: '700' }}>✓</span>}
                       </div>
-                      <span style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: done ? muted : text, textDecoration: done ? 'line-through' : 'none', opacity: done ? 0.6 : 1 }}>{item.label}</span>
+                      <span style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: text, fontWeight: done ? 400 : 600, opacity: done ? 0.75 : 1 }}>{item.label}{done && <span style={{ color: accent, fontWeight: 600 }}> · Done</span>}</span>
                     </a>
                   )
                 })}

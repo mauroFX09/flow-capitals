@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { useIncognito } from '@/lib/hooks'
+import { usd } from '@/lib/money'
 
 interface Trade {
   id: string
@@ -18,9 +19,7 @@ interface Trade {
 }
 
 function fmt(n: number, sign = true): string {
-  if (sign && n > 0) return `+€${n.toFixed(0)}`
-  if (sign && n < 0) return `-€${Math.abs(n).toFixed(0)}`
-  return `€${Math.abs(n).toFixed(0)}`
+  return sign ? usd(n, { sign: true }) : usd(Math.abs(n))
 }
 
 export default function ReportPage() {
@@ -263,10 +262,10 @@ export default function ReportPage() {
       <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '16px', marginBottom: '16px' }}>
         <Section title="P&L Statistics">
           <Row label="Avg Trade P&L"    value={fmt(avgTradePnl)}                          color={avgTradePnl >= 0 ? green : red} masked />
-          <Row label="Avg Winning Trade" value={`+€${avgWin.toFixed(0)}`}                 color={green} masked />
-          <Row label="Avg Losing Trade"  value={`-€${avgLoss.toFixed(0)}`}                color={red} masked />
-          <Row label="Avg Winning Day"   value={`+€${avgWinningDay.toFixed(0)}`}          color={green} masked />
-          <Row label="Avg Losing Day"    value={`-€${Math.abs(avgLosingDay).toFixed(0)}`} color={red} masked />
+          <Row label="Avg Winning Trade" value={usd(avgWin, { sign: true })}                 color={green} masked />
+          <Row label="Avg Losing Trade"  value={`-${usd(Math.abs(avgLoss))}`}                color={red} masked />
+          <Row label="Avg Winning Day"   value={usd(avgWinningDay, { sign: true })}          color={green} masked />
+          <Row label="Avg Losing Day"    value={`-${usd(Math.abs(avgLosingDay))}`} color={red} masked />
           <Row label="Trade Expectancy"  value={fmt(expectancy)}                           color={expectancy >= 0 ? green : red} masked last />
         </Section>
 

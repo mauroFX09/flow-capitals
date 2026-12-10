@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase'
 import { useRouter } from 'next/navigation'
 import { useDarkMode } from '@/lib/hooks'
 import { getTheme } from '@/lib/styles'
+import { usd } from '@/lib/money'
 
 const DAY_LABELS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
@@ -784,7 +785,7 @@ export default function AdminPage() {
                     {!post.is_public && <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', color: '#f59e0b', marginTop: '2px' }}>Hidden from wall</div>}
                   </div>
                   <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' as const }}>{post.caption || '—'}</div>
-                  <div style={{ fontFamily: 'var(--font-playfair)', fontSize: '14px', fontWeight: '700', color: '#22c55e' }}>+{post.amount.toFixed(0)}€</div>
+                  <div style={{ fontFamily: 'var(--font-playfair)', fontSize: '14px', fontWeight: '700', color: '#22c55e' }}>+{usd(post.amount)}</div>
                   <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted }}>{formatDate(post.created_at)}</div>
                   {/* ── CHANGED ── */}
                   <div style={{ display: 'flex', gap: '6px' }}>

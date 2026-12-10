@@ -3,32 +3,42 @@ import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useDarkMode, useIncognito } from '@/lib/hooks'
 import { getTheme } from '@/lib/styles'
+import { usd } from '@/lib/money'
 
+// Real time zones, so summer/winter time (GMT/BST, EST/EDT, AEST/AEDT) is always right.
+// `label` is only used for zones without daylight saving, where browsers show "GMT+9" instead of a name.
 const CLOCKS = [
-  { city: 'London',   offset: 1,  tz: 'BST',  openH: 8,  closeH: 17 },
-  { city: 'New York', offset: -4, tz: 'EDT',  openH: 9,  closeH: 17 },
-  { city: 'Tokyo',    offset: 9,  tz: 'JST',  openH: 9,  closeH: 18 },
-  { city: 'Dubai',    offset: 4,  tz: 'GST',  openH: 8,  closeH: 17 },
-  { city: 'Sydney',   offset: 10, tz: 'AEST', openH: 7,  closeH: 16 },
+  { city: 'London',   zone: 'Europe/London',    locale: 'en-GB', label: '',    openH: 8, closeH: 17 },
+  { city: 'New York', zone: 'America/New_York', locale: 'en-US', label: '',    openH: 9, closeH: 17 },
+  { city: 'Tokyo',    zone: 'Asia/Tokyo',       locale: 'en-US', label: 'JST', openH: 9, closeH: 18 },
+  { city: 'Dubai',    zone: 'Asia/Dubai',       locale: 'en-US', label: 'GST', openH: 8, closeH: 17 },
+  { city: 'Sydney',   zone: 'Australia/Sydney', locale: 'en-AU', label: '',    openH: 7, closeH: 16 },
 ]
 
-function getTime(offset: number): string {
-  const d = new Date()
-  const utc = d.getUTCHours() * 3600 + d.getUTCMinutes() * 60 + d.getUTCSeconds()
-  const t = (utc + offset * 3600 + 86400) % 86400
-  const h = Math.floor(t / 3600).toString().padStart(2, '0')
-  const m = Math.floor((t % 3600) / 60).toString().padStart(2, '0')
-  return `${h}:${m}`
+type Clock = typeof CLOCKS[number]
+
+function zoneParts(c: Clock) {
+  const parts = new Intl.DateTimeFormat(c.locale, {
+    timeZone: c.zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'short', timeZoneName: 'short',
+  }).formatToParts(new Date())
+  const get = (type: string) => parts.find(p => p.type === type)?.value ?? ''
+  return { hour: parseInt(get('hour'), 10) % 24, minute: parseInt(get('minute'), 10), weekday: get('weekday'), zoneName: get('timeZoneName') }
 }
 
-function isMarketOpen(offset: number, openH: number, closeH: number): boolean {
-  const d = new Date()
-  const utc = d.getUTCHours() * 3600 + d.getUTCMinutes() * 60 + d.getUTCSeconds()
-  const t = (utc + offset * 3600 + 86400) % 86400
-  const h = Math.floor(t / 3600)
-  const m = Math.floor((t % 3600) / 60)
-  const mins = h * 60 + m
-  return mins >= openH * 60 && mins < closeH * 60
+function getTime(c: Clock): string {
+  const { hour, minute } = zoneParts(c)
+  return `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`
+}
+
+function getZoneLabel(c: Clock): string {
+  return c.label || zoneParts(c).zoneName
+}
+
+function isMarketOpen(c: Clock): boolean {
+  const { hour, minute, weekday } = zoneParts(c)
+  if (weekday === 'Sat' || weekday === 'Sun') return false
+  const mins = hour * 60 + minute
+  return mins >= c.openH * 60 && mins < c.closeH * 60
 }
 
 const QUOTES = [
@@ -92,7 +102,7 @@ export default function DashboardHome() {
   const dark = useDarkMode()
   const incognito = useIncognito()
   const [firstName, setFirstName] = useState('')
-  const [times, setTimes] = useState<string[]>(CLOCKS.map(c => getTime(c.offset)))
+  const [times, setTimes] = useState<string[]>(CLOCKS.map(c => getTime(c)))
   const [allTrades, setAllTrades] = useState<any[]>([])
   const [stats, setStats] = useState({ total: 0, pnl: 0, winRate: 0, beRate: 0, profitFactor: 0, grossProfit: 0, grossLoss: 0 })
   const [todaySession, setTodaySession] = useState<ScheduleRow | null>(null)
@@ -134,7 +144,7 @@ export default function DashboardHome() {
   }, [])
 
   useEffect(() => {
-    const interval = setInterval(() => setTimes(CLOCKS.map(c => getTime(c.offset))), 1000)
+    const interval = setInterval(() => setTimes(CLOCKS.map(c => getTime(c))), 1000)
     return () => clearInterval(interval)
   }, [])
 
@@ -206,7 +216,7 @@ export default function DashboardHome() {
           <div>
             <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', letterSpacing: '0.12em', textTransform: 'uppercase' as const, color: textMuted, marginBottom: '6px' }}>Net P&L · All time</div>
             <div style={{ fontSize: '40px', fontWeight: '700', color: stats.pnl >= 0 ? '#22c55e' : '#dc3232', lineHeight: 1 }}>
-              <span style={mask}>{stats.pnl >= 0 ? '+' : ''}{stats.pnl.toFixed(0)}€</span>
+              <span style={mask}>{usd(stats.pnl, { sign: true })}</span>
             </div>
           </div>
           <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted, background: dark ? 'rgba(255,255,255,0.05)' : 'rgba(26,26,26,0.04)', padding: '6px 12px', borderRadius: '20px' }}>
@@ -231,8 +241,8 @@ export default function DashboardHome() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <CircleGauge value={stats.profitFactor} max={3} color={pfColor} label={stats.profitFactor === 0 ? '—' : stats.profitFactor >= 999 ? '∞' : stats.profitFactor.toFixed(2)} dark={dark} />
               <div style={{ display: 'flex', flexDirection: 'column' as const, gap: '3px' }}>
-                <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', color: '#22c55e' }}><span style={mask}>+{stats.grossProfit.toFixed(0)}€</span></div>
-                <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', color: '#dc3232' }}><span style={mask}>-{stats.grossLoss.toFixed(0)}€</span></div>
+                <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', color: '#22c55e' }}><span style={mask}>+{usd(stats.grossProfit)}</span></div>
+                <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', color: '#dc3232' }}><span style={mask}>-{usd(Math.abs(stats.grossLoss))}</span></div>
                 <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', color: textMuted }}>{stats.profitFactor >= 2 ? 'Excellent' : stats.profitFactor >= 1.5 ? 'Good' : stats.profitFactor >= 1 ? 'Profitable' : stats.profitFactor === 0 ? 'No data' : 'Needs work'}</div>
               </div>
             </div>
@@ -257,7 +267,7 @@ export default function DashboardHome() {
                 <div key={label} style={{ background: bgColor, border: `0.5px solid ${isToday ? accent : borderColor}`, borderRadius: '8px', padding: '8px 4px', textAlign: 'center' as const, boxShadow: isToday ? `0 0 0 1px ${accent}` : 'none' }}>
                   <div style={{ fontFamily: 'var(--font-inter)', fontSize: '8px', color: isToday ? accent : textMuted, marginBottom: '2px', fontWeight: isToday ? '700' : '400' }}>{label}</div>
                   <div style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', color: textMuted, marginBottom: '3px' }}>{date}</div>
-                  {hasTrades && <div style={{ fontFamily: 'var(--font-inter)', fontSize: '8px', fontWeight: '700', color: pnlColor }}><span style={mask}>{dayPnl > 0 ? '+' : ''}{dayPnl.toFixed(0)}</span></div>}
+                  {hasTrades && <div style={{ fontFamily: 'var(--font-inter)', fontSize: '8px', fontWeight: '700', color: pnlColor }}><span style={mask}>{usd(dayPnl, { sign: true, compact: true })}</span></div>}
                 </div>
               )
             })}
@@ -309,7 +319,7 @@ export default function DashboardHome() {
         {/* ── Market Clocks ── */}
         <div style={{ display: 'flex', alignItems: 'stretch', background: cardBg, border: `0.5px solid ${cardBorder}`, borderRadius: '16px', boxShadow: cardShadow, overflow: 'hidden' }}>
           {CLOCKS.map((c, i) => {
-            const open = isMarketOpen(c.offset, c.openH, c.closeH)
+            const open = isMarketOpen(c)
             return (
               <div key={c.city} style={{ display: 'flex', flexDirection: 'column' as const, alignItems: 'center', justifyContent: 'center', padding: '12px 22px', borderRight: i < CLOCKS.length - 1 ? `0.5px solid ${cardBorder}` : 'none' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '5px' }}>
@@ -317,7 +327,7 @@ export default function DashboardHome() {
                   <div style={{ fontFamily: 'var(--font-inter)', fontSize: '8px', color: textMuted, letterSpacing: '0.08em', textTransform: 'uppercase' as const, whiteSpace: 'nowrap' as const }}>{c.city}</div>
                 </div>
                 <div style={{ fontFamily: 'var(--font-inter)', fontSize: '15px', fontWeight: 700, color: textPrimary, letterSpacing: '-0.03em', lineHeight: 1 }}>{times[i]}</div>
-                <div style={{ fontFamily: 'var(--font-inter)', fontSize: '8px', color: open ? '#22c55e' : textMuted, marginTop: '4px', fontWeight: open ? 600 : 400, letterSpacing: '0.04em' }}>{c.tz}</div>
+                <div style={{ fontFamily: 'var(--font-inter)', fontSize: '8px', color: open ? '#22c55e' : textMuted, marginTop: '4px', fontWeight: open ? 600 : 400, letterSpacing: '0.04em' }}>{getZoneLabel(c)}</div>
               </div>
             )
           })}
@@ -331,7 +341,7 @@ export default function DashboardHome() {
             <div style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', color: textMuted, background: dark ? 'rgba(255,255,255,0.05)' : 'rgba(26,26,26,0.04)', padding: '2px 8px', borderRadius: '10px' }}>{stats.total} trades</div>
           </div>
           <div style={{ fontSize: '36px', fontWeight: '700', color: stats.pnl >= 0 ? '#22c55e' : '#dc3232', lineHeight: 1, marginBottom: '3px' }}>
-            <span style={mask}>{stats.pnl >= 0 ? '+' : ''}{stats.pnl.toFixed(0)}€</span>
+            <span style={mask}>{usd(stats.pnl, { sign: true })}</span>
           </div>
           <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted }}>All time</div>
         </div>
@@ -340,8 +350,8 @@ export default function DashboardHome() {
           <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
             <CircleGauge value={stats.profitFactor} max={3} color={pfColor} label={stats.profitFactor === 0 ? '—' : stats.profitFactor >= 999 ? '∞' : stats.profitFactor.toFixed(2)} dark={dark} />
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <div style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', color: '#22c55e' }}><span style={mask}>+{stats.grossProfit.toFixed(0)}€</span></div>
-              <div style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', color: '#dc3232' }}><span style={mask}>-{stats.grossLoss.toFixed(0)}€</span></div>
+              <div style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', color: '#22c55e' }}><span style={mask}>+{usd(stats.grossProfit)}</span></div>
+              <div style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', color: '#dc3232' }}><span style={mask}>-{usd(Math.abs(stats.grossLoss))}</span></div>
               <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', color: textMuted }}>{stats.profitFactor >= 2 ? 'Excellent' : stats.profitFactor >= 1.5 ? 'Good' : stats.profitFactor >= 1 ? 'Profitable' : stats.profitFactor === 0 ? 'No data' : 'Needs work'}</div>
             </div>
           </div>
@@ -408,7 +418,7 @@ export default function DashboardHome() {
               <div key={label} style={{ background: bgColor, border: `0.5px solid ${isToday ? accent : borderColor}`, borderRadius: '8px', padding: '10px 8px', textAlign: 'center' as const, boxShadow: isToday ? `0 0 0 1px ${accent}` : 'none' }}>
                 <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', color: isToday ? accent : textMuted, marginBottom: '3px', fontWeight: isToday ? '700' : '400' }}>{label}</div>
                 <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted, marginBottom: '4px' }}>{date}</div>
-                {hasTrades && <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', fontWeight: '700', color: pnlColor }}><span style={mask}>{dayPnl > 0 ? '+' : ''}{dayPnl.toFixed(0)}€</span></div>}
+                {hasTrades && <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', fontWeight: '700', color: pnlColor }}><span style={mask}>{usd(dayPnl, { sign: true, compact: true })}</span></div>}
               </div>
             )
           })}

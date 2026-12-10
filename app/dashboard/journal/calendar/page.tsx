@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase'
 import { useDarkMode, useIncognito } from '@/lib/hooks'
 import { getTheme, getCard } from '@/lib/styles'
 import type { Trade } from '@/lib/types'
+import { usd } from '@/lib/money'
 
 export default function CalendarPage() {
   const dark = useDarkMode()
@@ -121,7 +122,7 @@ export default function CalendarPage() {
         {monthTrades.length > 0 && (
           <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' as const }}>
             {[
-              { label: 'Month P&L', value: `${monthPnl >= 0 ? '+' : ''}${monthPnl.toFixed(0)}€`, color: monthPnl >= 0 ? '#22c55e' : '#dc3232', masked: true },
+              { label: 'Month P&L', value: usd(monthPnl, { sign: true }), color: monthPnl >= 0 ? '#22c55e' : '#dc3232', masked: true },
               { label: 'Trades', value: String(monthTrades.length), color: textPrimary, masked: false },
               { label: 'Profit Days', value: String(profitDays), color: '#22c55e', masked: false },
               { label: 'Loss Days', value: String(lossDays), color: '#dc3232', masked: false },
@@ -187,7 +188,7 @@ export default function CalendarPage() {
                         {data && !isMobile && (
                           <>
                             <div style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', fontWeight: '700', color: pnlColor, lineHeight: 1, marginBottom: '3px', letterSpacing: '-0.02em' }}>
-                              <span style={mask}>{pnl > 0 ? '+' : ''}€{pnl.toFixed(0)}</span>
+                              <span style={mask}>{usd(pnl, { sign: true })}</span>
                             </div>
                             <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', color: textMuted }}>{tradeCount} trade{tradeCount !== 1 ? 's' : ''}</div>
                           </>
@@ -205,7 +206,7 @@ export default function CalendarPage() {
                     {weekHasTrades ? (
                       <>
                         <div style={{ fontFamily: 'var(--font-inter)', fontSize: isMobile ? '9px' : '12px', fontWeight: '700', color: weekColor, letterSpacing: '-0.02em', lineHeight: 1, textAlign: 'center' as const }}>
-                          <span style={mask}>{weekPnl > 0 ? '+' : ''}€{Math.abs(weekPnl) >= 1000 ? `${(weekPnl / 1000).toFixed(1)}k` : weekPnl.toFixed(0)}</span>
+                          <span style={mask}>{usd(weekPnl, { sign: true, compact: true })}</span>
                         </div>
                         {!isMobile && (
                           <div style={{ fontFamily: 'var(--font-inter)', fontSize: '8px', color: textMuted, marginTop: '3px', opacity: 0.7 }}>
@@ -240,7 +241,7 @@ export default function CalendarPage() {
                   {new Date(calYear, calMonth, selectedDay!).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
                 </div>
                 <div style={{ fontFamily: 'var(--font-inter)', fontSize: '22px', fontWeight: '700', color: selectedDayData.pnl >= 0 ? '#22c55e' : '#dc3232', letterSpacing: '-0.02em' }}>
-                  <span style={mask}>{selectedDayData.pnl >= 0 ? '+' : ''}€{selectedDayData.pnl.toFixed(0)}</span>
+                  <span style={mask}>{usd(selectedDayData.pnl, { sign: true })}</span>
                 </div>
               </div>
               <button onClick={() => setSelectedDay(null)} style={{ background: 'none', border: `0.5px solid ${cardBorder}`, borderRadius: '6px', width: '28px', height: '28px', cursor: 'pointer', color: textMuted, fontSize: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>×</button>
@@ -255,7 +256,7 @@ export default function CalendarPage() {
                       <span style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', fontWeight: '700', color: trade.direction === 'long' ? '#22c55e' : '#dc3232', background: trade.direction === 'long' ? 'rgba(34,197,94,0.1)' : 'rgba(220,50,50,0.1)', padding: '2px 6px', borderRadius: '4px' }}>{trade.direction?.toUpperCase()}</span>
                     </div>
                     <span style={{ fontFamily: 'var(--font-inter)', fontSize: '14px', fontWeight: '700', letterSpacing: '-0.02em', color: trade.pnl > 0 ? '#22c55e' : trade.pnl < 0 ? '#dc3232' : textMuted }}>
-                      <span style={mask}>{trade.pnl > 0 ? '+' : ''}€{(trade.pnl ?? 0).toFixed(0)}</span>
+                      <span style={mask}>{usd(trade.pnl, { sign: true })}</span>
                     </span>
                   </div>
                   {trade.emotion && (

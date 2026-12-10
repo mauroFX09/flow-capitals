@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { useDarkMode, useIncognito } from '@/lib/hooks'
 import type { Trade } from '@/lib/types'
+import { usd } from '@/lib/money'
 
 const ACCENT = '#2B5EA7'
 
@@ -104,8 +105,8 @@ function AvgWinLossGauge({ avgWin, avgLoss, dark }: { avgWin: number; avgLoss: n
         <circle cx={winPct * W} cy="10" r="7" fill="white" stroke={dark ? '#1a1a1a' : '#f5f5f0'} strokeWidth="2" />
       </svg>
       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', fontFamily: 'var(--font-inter)' }}>
-        <span style={{ color: '#22c55e' }}>Avg Win: <span style={mask}>€{avgWin.toFixed(0)}</span></span>
-        <span style={{ color: '#dc3232' }}>Avg Loss: <span style={mask}>€{avgLoss.toFixed(0)}</span></span>
+        <span style={{ color: '#22c55e' }}>Avg Win: <span style={mask}>{usd(avgWin)}</span></span>
+        <span style={{ color: '#dc3232' }}>Avg Loss: <span style={mask}>{usd(Math.abs(avgLoss))}</span></span>
       </div>
     </div>
   )
@@ -228,7 +229,7 @@ function PnlChart({ trades, period, dark, card, textPrimary, textMuted, tableBor
           <g key={i}>
             <line x1={padL} x2={W - padR} y1={y} y2={y} stroke={dark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)'} />
             <text x={padL - 6} y={y + 4} textAnchor="end" fontSize="9" fontFamily="var(--font-inter)" fill={textMuted}>
-              {Math.abs(v) >= 1000 ? `${(v / 1000).toFixed(1)}k` : v.toFixed(0)}
+              {usd(v, { compact: true })}
             </text>
           </g>
         )
@@ -247,7 +248,7 @@ function PnlChart({ trades, period, dark, card, textPrimary, textMuted, tableBor
           <rect x={Math.min(hover.x - 44, W - 96)} y={hover.y - 36} width="88" height="28" rx="5" fill={dark ? '#2a2a2a' : '#fff'} stroke={dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'} />
           <text x={Math.min(hover.x, W - 52)} y={hover.y - 24} textAnchor="middle" fontSize="9" fontFamily="var(--font-inter)" fill={textMuted}>{hover.label}</text>
           <text x={Math.min(hover.x, W - 52)} y={hover.y - 13} textAnchor="middle" fontSize="11" fontFamily="var(--font-inter)" fontWeight="600" fill={hover.val >= 0 ? '#22c55e' : '#dc3232'}>
-            {hover.val >= 0 ? '+' : ''}€{hover.val.toFixed(2)}
+            {usd(hover.val, { sign: true, decimals: 2 })}
           </text>
         </g>
       )}
@@ -335,7 +336,7 @@ function WeeklyBarChart({ trades, dark, textMuted, tableBorder }: {
           const fill = d.pnl > 0 ? 'url(#wk-green)' : d.pnl < 0 ? 'url(#wk-red)' : dark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)'
           const labelY = d.pnl >= 0 ? y - 4 : y + barH + 12
           const pnlLabel = d.count > 0 && d.pnl !== 0
-            ? `${d.pnl > 0 ? '+' : ''}€${Math.abs(d.pnl) >= 1000 ? `${(d.pnl / 1000).toFixed(1)}k` : d.pnl.toFixed(0)}`
+            ? usd(d.pnl, { sign: true, compact: true })
             : ''
           return (
             <g key={i} style={{ cursor: d.count > 0 ? 'pointer' : 'default' }} onMouseEnter={() => d.count > 0 && setHoverDay(i)}>
@@ -355,7 +356,7 @@ function WeeklyBarChart({ trades, dark, textMuted, tableBorder }: {
       </svg>
       {hoverDay !== null && (
         <div style={{ position: 'absolute', top: 0, left: `${(hoverDay / 7) * 100 + 7}%`, background: dark ? '#0d1e36' : '#fff', border: `1px solid ${tableBorder}`, borderRadius: '10px', padding: '10px 14px', fontSize: '11px', fontFamily: 'var(--font-inter)', zIndex: 10, whiteSpace: 'nowrap', boxShadow: '0 4px 16px rgba(0,0,0,0.2)', transform: hoverDay > 4 ? 'translateX(-110%)' : 'none' }}>
-          <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: '3px', color: byDay[hoverDay].pnl >= 0 ? '#22c55e' : '#dc2626' }}>{byDay[hoverDay].pnl >= 0 ? '+' : ''}€{byDay[hoverDay].pnl.toFixed(2)}</div>
+          <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: '3px', color: byDay[hoverDay].pnl >= 0 ? '#22c55e' : '#dc2626' }}>{usd(byDay[hoverDay].pnl, { sign: true, decimals: 2 })}</div>
           <div style={{ color: dark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.45)', fontSize: '10px' }}>{byDay[hoverDay].count} trades · W{byDay[hoverDay].wins} L{byDay[hoverDay].losses}</div>
         </div>
       )}
@@ -399,7 +400,7 @@ function SessionCards({ trades, dark, card, textPrimary, textMuted, tableBorder 
               {st.length > 0 && <span style={{ fontSize: '9px', fontFamily: 'var(--font-inter)', fontWeight: 600, padding: '3px 8px', borderRadius: '20px', background: statusBg, color: pnlColor }}>{statusLabel}</span>}
             </div>
             <div style={{ fontSize: '24px', fontFamily: 'var(--font-inter)', fontWeight: 700, color: pnlColor, marginBottom: '8px', letterSpacing: '-0.02em' }}>
-              {st.length > 0 ? <span style={mask}>{pnl >= 0 ? '+' : ''}€{pnl.toFixed(0)}</span> : '—'}
+              {st.length > 0 ? <span style={mask}>{usd(pnl, { sign: true })}</span> : '—'}
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', fontFamily: 'var(--font-inter)', color: textMuted }}>
               <span>{st.length} trade{st.length !== 1 ? 's' : ''}</span>
@@ -551,7 +552,7 @@ export default function JournalDashboard() {
       <div style={{ background: card, borderRadius: '16px', padding: '22px 24px', border: `1px solid ${tableBorder}` }}>
         <div style={{ fontSize: '10px', color: textMuted, fontFamily: 'var(--font-inter)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '14px' }}>Net P&L</div>
         <div style={{ fontSize: '32px', fontFamily: 'var(--font-inter)', fontWeight: 700, color: pnlColor, lineHeight: 1, letterSpacing: '-0.02em', marginBottom: '10px' }}>
-          <span style={mask}>{totalPnl >= 0 ? '+' : ''}€{totalPnl.toFixed(2)}</span>
+          <span style={mask}>{usd(totalPnl, { sign: true, decimals: 2 })}</span>
         </div>
         <div style={{ fontSize: '11px', color: textMuted, fontFamily: 'var(--font-inter)' }}>{trades.length} trades total</div>
       </div>
@@ -568,11 +569,11 @@ export default function JournalDashboard() {
         <div style={{ fontSize: '10px', color: textMuted, fontFamily: 'var(--font-inter)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '14px' }}>Avg Win / Loss</div>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginBottom: '10px' }}>
           <span style={{ fontSize: '32px', fontFamily: 'var(--font-inter)', fontWeight: 700, color: '#22c55e', lineHeight: 1, letterSpacing: '-0.02em' }}>
-            <span style={mask}>€{avgWin.toFixed(0)}</span>
+            <span style={mask}>{usd(avgWin)}</span>
           </span>
           <span style={{ fontSize: '28px', fontFamily: 'var(--font-inter)', fontWeight: 300, color: dark ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.15)', lineHeight: 1 }}>/</span>
           <span style={{ fontSize: '32px', fontFamily: 'var(--font-inter)', fontWeight: 700, color: '#dc3232', lineHeight: 1, letterSpacing: '-0.02em' }}>
-            <span style={mask}>€{avgLoss.toFixed(0)}</span>
+            <span style={mask}>{usd(Math.abs(avgLoss))}</span>
           </span>
         </div>
         <AvgWinLossGauge avgWin={avgWin} avgLoss={avgLoss} dark={dark} />
@@ -587,7 +588,7 @@ export default function JournalDashboard() {
             {profitFactor === Infinity ? 'Perfect' : profitFactor >= 2 ? 'Strong' : profitFactor >= 1.5 ? 'Good' : profitFactor >= 1 ? 'Breakeven+' : profitFactor > 0 ? 'Losing' : '—'}
           </span>
         </div>
-        <div style={{ fontSize: '11px', color: textMuted, fontFamily: 'var(--font-inter)' }}>€{grossProfit.toFixed(0)} gross profit</div>
+        <div style={{ fontSize: '11px', color: textMuted, fontFamily: 'var(--font-inter)' }}>{usd(grossProfit)} gross profit</div>
       </div>
     </>
   )
@@ -617,7 +618,7 @@ export default function JournalDashboard() {
           <div style={{ background: card, borderRadius: '14px', padding: '16px', border: `1px solid ${tableBorder}` }}>
             <div style={{ fontSize: '10px', color: textMuted, fontFamily: 'var(--font-inter)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: '6px' }}>Net P&L</div>
             <div style={{ fontSize: '32px', fontFamily: 'Georgia, serif', fontWeight: 700, color: pnlColor, marginBottom: '4px' }}>
-              <span style={mask}>{totalPnl >= 0 ? '+' : ''}€{totalPnl.toFixed(2)}</span>
+              <span style={mask}>{usd(totalPnl, { sign: true, decimals: 2 })}</span>
             </div>
             <div style={{ fontSize: '11px', color: textMuted, fontFamily: 'var(--font-inter)' }}>{trades.length} trades</div>
           </div>
@@ -640,10 +641,10 @@ export default function JournalDashboard() {
         <div style={{ fontSize: '10px', color: textMuted, fontFamily: 'var(--font-inter)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: '8px' }}>Avg Win / Loss</div>
         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
           <span style={{ fontSize: '18px', fontFamily: 'Georgia, serif', fontWeight: 700, color: '#22c55e' }}>
-            <span style={mask}>€{avgWin.toFixed(0)}</span>
+            <span style={mask}>{usd(avgWin)}</span>
           </span>
           <span style={{ fontSize: '18px', fontFamily: 'Georgia, serif', fontWeight: 700, color: '#dc3232' }}>
-            <span style={mask}>€{avgLoss.toFixed(0)}</span>
+            <span style={mask}>{usd(Math.abs(avgLoss))}</span>
           </span>
         </div>
         <AvgWinLossGauge avgWin={avgWin} avgLoss={avgLoss} dark={dark} />
@@ -681,7 +682,7 @@ export default function JournalDashboard() {
                   </div>
                 </div>
                 <div style={{ fontSize: '20px', fontFamily: 'var(--font-inter)', fontWeight: 700, color: pc, letterSpacing: '-0.02em' }}>
-                  {st.length > 0 ? <span style={mask}>{pnl >= 0 ? '+' : ''}€{pnl.toFixed(0)}</span> : '—'}
+                  {st.length > 0 ? <span style={mask}>{usd(pnl, { sign: true })}</span> : '—'}
                 </div>
                 <div style={{ fontSize: '10px', color: textMuted, fontFamily: 'var(--font-inter)', marginTop: '2px' }}>{st.length} trades</div>
               </div>
@@ -703,7 +704,7 @@ export default function JournalDashboard() {
                   </div>
                 </div>
                 <div style={{ fontSize: '13px', fontFamily: 'Georgia, serif', fontWeight: 700, color: t.pnl >= 0 ? '#22c55e' : '#dc3232' }}>
-                  <span style={mask}>{t.pnl >= 0 ? '+' : ''}€{t.pnl.toFixed(2)}</span>
+                  <span style={mask}>{usd(t.pnl, { sign: true, decimals: 2 })}</span>
                 </div>
               </div>
             ))}
@@ -759,7 +760,7 @@ export default function JournalDashboard() {
                   </div>
                 </div>
                 <div style={{ fontSize: '14px', fontFamily: 'var(--font-inter)', fontWeight: 700, letterSpacing: '-0.02em', color: t.pnl >= 0 ? '#22c55e' : '#dc3232' }}>
-                  <span style={mask}>{t.pnl >= 0 ? '+' : ''}€{t.pnl.toFixed(2)}</span>
+                  <span style={mask}>{usd(t.pnl, { sign: true, decimals: 2 })}</span>
                 </div>
               </div>
             ))}
