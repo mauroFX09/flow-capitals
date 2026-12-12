@@ -62,8 +62,12 @@ type Stats = {
   privateWallPosts: number
 }
 
-type Pending = { type: 'member' | 'lesson' | 'wall' | 'password' | 'override'; id: string }
-type Tab = 'members' | 'content' | 'wall' | 'schedule'
+type Pending = { type: 'member' | 'lesson' | 'wall' | 'password' | 'override' | 'message'; id: string }
+type Tab = 'members' | 'content' | 'wall' | 'schedule' | 'messages'
+
+type ContactMessage = { id: string; created_at: string; name: string; email: string; subject: string; message: string; handled: boolean }
+
+const SUBJECT_LABELS: Record<string, string> = { membership: 'Membership & Pricing', premium: 'Premium Application', technical: 'Technical Support', other: 'Something Else' }
 
 const EMPTY_OVERRIDE = { date: '', session_type: 'No Session', start_time: '', timezone: DEFAULT_TIMEZONE, description: '', discord_url: '' }
 
@@ -141,6 +145,13 @@ export default function AdminPage() {
   const [overrideError, setOverrideError] = useState('')
   const [savingOverride, setSavingOverride] = useState(false)
 
+  // Messages (Contact form)
+  const [messages, setMessages] = useState<ContactMessage[]>([])
+  const [messagesLoading, setMessagesLoading] = useState(true)
+  const [messagesAvailable, setMessagesAvailable] = useState(true)
+  const [messageFilter, setMessageFilter] = useState<'open' | 'handled' | 'all'>('open')
+  const [openMessage, setOpenMessage] = useState<string | null>(null)
+
   const { bg, cardBg, cardBorder, cardShadow, textPrimary, textMuted, accent, inputBg, inputBorder, tableBorder } = getTheme(dark)
   const card = { background: cardBg, border: `0.5px solid ${cardBorder}`, borderRadius: '16px', boxShadow: cardShadow }
 
@@ -169,6 +180,7 @@ export default function AdminPage() {
       loadStats()
       loadWall()
       loadSchedule()
+      loadMessages()
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -216,6 +228,25 @@ export default function AdminPage() {
     if (l) setLessons(l)
     if (c && c.length > 0) setForm(f => (f.course_id ? f : { ...f, course_id: c[0].id }))
     setContentLoading(false)
+  }
+
+  async function loadMessages() {
+    setMessagesLoading(true)
+    const { data, error } = await supabase.from('contact_messages').select('*').order('created_at', { ascending: false })
+    if (error) setMessagesAvailable(false)
+    else { setMessagesAvailable(true); setMessages(data || []) }
+    setMessagesLoading(false)
+  }
+
+  async function toggleMessageHandled(m: ContactMessage) {
+    const { error } = await supabase.from('contact_messages').update({ handled: !m.handled }).eq('id', m.id)
+    if (!error) setMessages(prev => prev.map(x => x.id === m.id ? { ...x, handled: !m.handled } : x))
+  }
+
+  async function deleteMessage(id: string) {
+    const { error } = await supabase.from('contact_messages').delete().eq('id', id)
+    if (!error) setMessages(prev => prev.filter(x => x.id !== id))
+    setPending(null)
   }
 
   async function loadWall() {
@@ -529,6 +560,7 @@ export default function AdminPage() {
     { key: 'content', label: 'Content', count: totalLessons },
     { key: 'wall', label: 'Wall', count: wallPosts.length },
     { key: 'schedule', label: 'Schedule' },
+    { key: 'messages', label: 'Messages', count: messages.filter(m => !m.handled).length },
   ]
 
   const memberCols = isMobile ? '1fr' : 'minmax(0, 2.2fr) 130px 110px 110px minmax(250px, 1.6fr)'
@@ -543,7 +575,7 @@ export default function AdminPage() {
           <div style={{ width: '24px', height: '1px', background: accent }} />Admin Panel
         </div>
         <h1 style={{ fontFamily: 'var(--font-playfair)', fontSize: isMobile ? '28px' : '40px', fontWeight: 700, color: textPrimary, letterSpacing: '-1.5px', lineHeight: 1, margin: '0 0 8px' }}>Admin.</h1>
-        <p style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', color: textMuted, margin: 0 }}>Manage members, lessons, the Payout Wall and the live call schedule.</p>
+        <p style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', color: textMuted, margin: 0 }}>Manage members, lessons, the Payout Wall, the live call schedule and messages from the Contact page.</p>
       </div>
 
       {/* Stats: Premium + Standard + Admins always add up to Members */}
@@ -976,6 +1008,62 @@ export default function AdminPage() {
           )}
         </div>
       )}
+      {/* ═══════════ MESSAGES ═══════════ */}
+      {activeTab === 'messages' && (() => {
+        const visible = messages.filter(m => messageFilter === 'all' || (messageFilter === 'open' ? !m.handled : m.handled))
+        return (
+          <div>
+            <div style={{ display: 'flex', alignItems: 'flex-end', gap: '12px', marginBottom: '14px', flexWrap: 'wrap' as const }}>
+              <div style={{ flex: 1, minWidth: '240px' }}>
+                <div style={sectionTitle}>Contact messages</div>
+                <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: textMuted, marginTop: '4px' }}>Everything sent through the Contact page. Reply by email, then mark the message as handled.</div>
+              </div>
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' as const }}>
+                {([['open', `Open ${messages.filter(m => !m.handled).length}`], ['handled', `Handled ${messages.filter(m => m.handled).length}`], ['all', `All ${messages.length}`]] as const).map(([k, l]) => (
+                  <button key={k} onClick={() => setMessageFilter(k)} style={pill(messageFilter === k)}>{l}</button>
+                ))}
+              </div>
+            </div>
+            <div style={{ ...card, overflow: 'hidden' }}>
+              {messagesLoading ? (
+                <div style={emptyState}>Loading messages…</div>
+              ) : !messagesAvailable ? (
+                <div style={emptyState}>The messages table does not exist yet. Run supabase/contact-messages.sql in the Supabase SQL Editor.</div>
+              ) : visible.length === 0 ? (
+                <div style={emptyState}>{messageFilter === 'open' ? 'No open messages' : 'No messages'}</div>
+              ) : visible.map((m, idx) => {
+                const expanded = openMessage === m.id
+                return (
+                  <div key={m.id} style={{ padding: '14px 22px', borderBottom: idx < visible.length - 1 ? `0.5px solid ${tableBorder}` : 'none', opacity: m.handled ? 0.65 : 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '14px', flexWrap: 'wrap' as const }}>
+                      <div style={{ flex: 1, minWidth: '220px', cursor: 'pointer' }} onClick={() => setOpenMessage(expanded ? null : m.id)}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' as const }}>
+                          {!m.handled && <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: BRAND, flexShrink: 0 }} />}
+                          <span style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', fontWeight: 600, color: textPrimary }}>{m.name}</span>
+                          <span style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: textMuted }}>{m.email}</span>
+                        </div>
+                        <div style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', fontWeight: 600, color: accent, letterSpacing: '0.06em', textTransform: 'uppercase' as const, marginTop: '4px' }}>{SUBJECT_LABELS[m.subject] || m.subject} · {formatDate(m.created_at)}</div>
+                        <div style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', color: textMuted, marginTop: '6px', lineHeight: 1.6, whiteSpace: expanded ? 'pre-wrap' as const : 'nowrap' as const, overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.message}</div>
+                      </div>
+                      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' as const }}>
+                        {isPending('message', m.id) ? (
+                          renderConfirm('Delete message?', 'Delete', () => deleteMessage(m.id))
+                        ) : (
+                          <>
+                            <a href={`mailto:${m.email}?subject=${encodeURIComponent('Re: your message to Flow Capitals')}`} style={{ ...ghostBtn, textDecoration: 'none', display: 'inline-block' }}>Reply</a>
+                            <button onClick={() => toggleMessageHandled(m)} style={ghostBtn}>{m.handled ? 'Reopen' : 'Mark handled'}</button>
+                            <button onClick={() => setPending({ type: 'message', id: m.id })} style={dangerBtn}>Delete</button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )
+      })()}
     </div>
   )
 }

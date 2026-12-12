@@ -6,6 +6,9 @@ import Footer from '@/components/Footer'
 export default function Contact() {
   const [form, setForm] = useState({ name: '', email: '', subject: 'membership', message: '' })
   const [sent, setSent] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState('')
+  const [website, setWebsite] = useState('') // hidden anti-spam field
   const [isMobile, setIsMobile] = useState(false)
 
   useEffect(() => {
@@ -23,6 +26,22 @@ export default function Contact() {
   ]
 
   const p = isMobile ? '48px 24px' : '80px'
+
+  async function handleSend() {
+    setError('')
+    if (!form.name.trim() || !form.email.trim() || !form.message.trim()) { setError('Please fill in your name, email and message.'); return }
+    setSending(true)
+    try {
+      const res = await fetch('/api/contact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, website }) })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) { setError(data.error || 'Your message could not be sent. Please try again later.'); return }
+      setSent(true)
+    } catch {
+      setError('Your message could not be sent. Please check your connection and try again.')
+    } finally {
+      setSending(false)
+    }
+  }
 
   return (
     <div style={{ background: '#F5F2EC', fontFamily: 'var(--font-playfair)', paddingTop: '88px' }}>
@@ -142,12 +161,20 @@ export default function Contact() {
                   />
                 </div>
 
-                <button onClick={() => { if (form.name && form.email && form.message) setSent(true) }}
-                  style={{ width: '100%', background: '#2B5EA7', color: '#ffffff', fontFamily: 'var(--font-inter)', fontSize: '12px', letterSpacing: '0.1em', textTransform: 'uppercase' as const, padding: '14px', border: 'none', cursor: 'pointer', borderRadius: '8px', fontWeight: '700', transition: 'all 0.2s' }}
-                  onMouseEnter={e => e.currentTarget.style.background = '#1a4a8f'}
+                {/* Hidden from people; bots fill it in and get ignored */}
+                <input type="text" value={website} onChange={e => setWebsite(e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden="true"
+                  style={{ position: 'absolute', left: '-9999px', width: '1px', height: '1px', opacity: 0 }} />
+
+                {error && (
+                  <div style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', color: '#b23a3a', background: 'rgba(178,58,58,0.06)', border: '0.5px solid rgba(178,58,58,0.25)', borderRadius: '8px', padding: '10px 14px', marginBottom: '14px' }}>{error}</div>
+                )}
+
+                <button onClick={handleSend} disabled={sending}
+                  style={{ width: '100%', background: '#2B5EA7', color: '#ffffff', fontFamily: 'var(--font-inter)', fontSize: '12px', letterSpacing: '0.1em', textTransform: 'uppercase' as const, padding: '14px', border: 'none', cursor: sending ? 'default' : 'pointer', opacity: sending ? 0.7 : 1, borderRadius: '8px', fontWeight: '700', transition: 'all 0.2s' }}
+                  onMouseEnter={e => { if (!sending) e.currentTarget.style.background = '#1a4a8f' }}
                   onMouseLeave={e => e.currentTarget.style.background = '#2B5EA7'}
                 >
-                  Send Message →
+                  {sending ? 'Sending…' : 'Send Message →'}
                 </button>
               </>
             )}

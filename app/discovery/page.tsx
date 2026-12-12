@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import Nav from '@/components/Nav'
+import Footer from '@/components/Footer'
 
 export default function Discovery() {
   const [isMobile, setIsMobile] = useState(false)
@@ -43,26 +44,39 @@ export default function Discovery() {
                 Built from failure.<br /><span style={{ color: '#2B5EA7', fontStyle: 'italic' }}>Proven by results.</span>
               </h2>
               <div style={{ width: '40px', height: '3px', background: '#2B5EA7', margin: '24px 0 28px' }} />
-              <div style={{ width: '100%', height: isMobile ? '220px' : '340px', background: 'rgba(43,94,167,0.04)', border: '1px solid rgba(43,94,167,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '24px' }}>
-                <div style={{ textAlign: 'center' }}>
-                  <div style={{ fontFamily: 'var(--font-playfair)', fontStyle: 'italic', fontSize: '15px', color: '#8a8070', marginBottom: '8px' }}>Photo coming soon</div>
-                  <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: '#c8c0b0', letterSpacing: '0.1em' }}>MAURO &amp; OLIWIER · FLOW CAPITALS</div>
-                </div>
+              {/* Founders panel — swap for a real photo of Mauro & Oliwier once it arrives */}
+              <div style={{ background: '#0d1e36', padding: isMobile ? '28px 24px' : '36px 36px', marginBottom: '2px' }}>
+                <div style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', color: '#7aaee8', letterSpacing: '0.18em', textTransform: 'uppercase' as const, marginBottom: '20px' }}>The co-founders</div>
+                {[
+                  { name: 'Mauro Steenhoudt', role: 'Quant trading for prop firms' },
+                  { name: 'Oliwier Kowal', role: 'ICT trading' },
+                ].map((f, i) => (
+                  <div key={f.name} style={{ display: 'flex', alignItems: 'center', gap: '16px', paddingTop: i ? '16px' : 0, marginTop: i ? '16px' : 0, borderTop: i ? '0.5px solid rgba(255,255,255,0.1)' : 'none' }}>
+                    <div style={{ width: '48px', height: '48px', borderRadius: '50%', border: '1px solid rgba(122,174,232,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <span style={{ fontFamily: 'var(--font-playfair)', fontSize: '20px', fontWeight: '700', color: '#ffffff' }}>{f.name[0]}</span>
+                    </div>
+                    <div>
+                      <div style={{ fontFamily: 'var(--font-playfair)', fontSize: '18px', fontWeight: '700', color: '#ffffff' }}>{f.name}</div>
+                      <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: 'rgba(255,255,255,0.55)', marginTop: '2px' }}>{f.role}</div>
+                    </div>
+                  </div>
+                ))}
               </div>
               <div style={{ padding: '20px 24px', background: '#ffffff', borderLeft: '3px solid #2B5EA7' }}>
-                <p style={{ fontFamily: 'var(--font-playfair)', fontStyle: 'italic', fontSize: '15px', color: '#2B5EA7', lineHeight: '1.7', margin: 0 }}>
-                  &ldquo;I&apos;m 25 years old. I have the blueprint that cost me years of failure and every euro I had to build. I&apos;m giving it to you — with the mentorship I wish I had.&rdquo;
+                <p style={{ fontFamily: 'var(--font-playfair)', fontStyle: 'italic', fontSize: '15px', color: '#2B5EA7', lineHeight: '1.7', margin: '0 0 10px' }}>
+                  &ldquo;The blueprint cost us years of failure to build. We are giving it to you — with the mentorship we wish we had.&rdquo;
                 </p>
+                <div style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', color: '#8a8070', letterSpacing: '0.1em', textTransform: 'uppercase' as const }}>— Mauro &amp; Oliwier, Co-founders</div>
               </div>
             </div>
 
             <div>
               {[
-                'I dropped out of International Business at 20. Not because I was lazy — because I knew the corporate path wasn\'t mine. I spent months researching every online business model and trading was the one that truly fit. Numbers, data, markets. It matched who I am.',
-                'So I went back to work for a boss. Saved every single euro. Over the next two years I invested more than <strong>€15,000 into trading education</strong> — multiple mentors, multiple programs. None of it worked the way I needed it to. The strategies didn\'t fit my personality. I absorbed some knowledge — risk management, journaling basics — but I was still searching for the real foundation.',
-                'Then I found <strong>ICT on YouTube</strong>. I studied it like a university degree — deep, obsessive, methodical. After years of trial and error I built something that had never existed for me before: a strategy that was entirely my own. Personalised to my character, my schedule, and my psychology.',
-                'Then I made the classic mistake every trader makes. I moved to live capital too soon. Lost everything. Went back to work. Saved again. Started completely over. But this time I had the blueprint — and I trusted the process instead of rushing it.',
-                'It worked. Consistent payouts. Funded accounts. A real track record. <strong>Flow Capitals was built so that nobody has to pay what I paid or lose what I lost to find what I found.</strong>',
+                'Flow Capitals started with a question Mauro Steenhoudt kept asking himself: <strong>why is good trading education so hard to find?</strong> He dropped out of International Business at 20, researched every online business model, and chose trading. Numbers, data, markets. It matched who he is.',
+                'Over the next two years he invested more than <strong>$15,000 in trading education</strong>. Multiple mentors, multiple programs. He picked up risk management and journaling, but none of it gave him a foundation that fit his personality.',
+                'Then he found <strong>ICT</strong> and studied it like a university degree, until he had built a strategy entirely his own. He moved to live capital too soon and lost everything. He went back to work, saved, started over, and this time trusted the process. It worked: consistent payouts, funded accounts, a real track record.',
+                'From the very beginning, Mauro was not alone. <strong>Oliwier Kowal</strong> was there from day one, and together they founded Flow Capitals. Mauro came up with the idea; Oliwier helped build it into what it is today. Mauro now teaches quant trading for prop firms, Oliwier teaches the ICT approach.',
+                '<strong>Flow Capitals exists so nobody has to pay what we paid or lose what we lost to find what we found.</strong>',
               ].map((text, i) => (
                 <p key={i} style={{ fontFamily: 'var(--font-playfair)', fontSize: '16px', color: '#3a3530', lineHeight: '1.9', marginBottom: '22px' }} dangerouslySetInnerHTML={{ __html: text }} />
               ))}
@@ -81,13 +95,13 @@ export default function Discovery() {
           <div style={{ width: '40px', height: '3px', background: '#2B5EA7', margin: '24px 0 48px' }} />
 
           {[
-            { year: '2021', title: 'The decision', desc: 'Dropped out of International Business. Refused the corporate path. Started researching every online business model — trading was the one that matched who I am.', milestone: false },
-            { year: '2022', title: 'First investment', desc: 'Went back to work and saved. Invested the first €5,000+ into trading education. The strategy never clicked — but the foundation of risk management and journaling was laid.', milestone: false },
-            { year: '2023', title: '€15,000 spent. Still searching.', desc: 'Total invested in mentors and programs exceeded €15,000. Found ICT on YouTube. Studied it with the intensity of a university student. The missing piece was finally found.', milestone: false },
+            { year: '2021', title: 'The decision', desc: 'Mauro dropped out of International Business, refused the corporate path and researched every online business model. Trading was the one that fit.', milestone: false },
+            { year: '2022', title: 'First investment', desc: 'Went back to work and saved. Invested the first $5,000+ into trading education. The strategy never clicked — but the foundation of risk management and journaling was laid.', milestone: false },
+            { year: '2023', title: '$15,000+ spent. Still searching.', desc: 'Total invested in mentors and programs passed $15,000. Found ICT on YouTube. Studied it with the intensity of a university degree. The missing piece was finally found.', milestone: false },
             { year: '2023', title: 'The expensive lesson', desc: 'Built a personalised strategy and moved to live capital too soon. Lost everything. Back to working for a boss. Saved again. But this time, the blueprint existed.', milestone: false },
-            { year: '2024', title: 'Flow Capitals founded.', desc: 'Returned with patience. Followed the blueprint exactly. Consistent payouts. Multiple funded accounts. A verified track record. I came up with the idea for Flow Capitals, and Oliwier Kowal was there from the very beginning as co-founder. Together we launched it to give every serious trader the path we had to build alone.', milestone: true },
-            { year: '2025', title: 'First members. First payouts.', desc: 'The first students joined the blueprint. Mauro and Oliwier began mentoring members side by side, each with his own approach.', milestone: false },
-            { year: '2026', title: 'The community grows.', desc: 'Flow Capitals continues to grow — more members, more payouts, more proof. The platform you are on right now is the result of every lesson learned since 2021.', milestone: true },
+            { year: '2024', title: 'Flow Capitals founded.', desc: 'Returned with patience and followed the blueprint exactly. Consistent payouts, multiple funded accounts, a verified track record. Mauro came up with the idea for Flow Capitals, and Oliwier Kowal was there from the very beginning as co-founder. Together they launched it to give every serious trader the path they had to build alone.', milestone: true },
+            { year: '2025', title: 'First members. First payouts.', desc: 'The first students joined the blueprint. Mauro and Oliwier began mentoring members side by side, each with his own approach: quant trading for prop firms (Mauro) and ICT (Oliwier).', milestone: false },
+            { year: '2026', title: 'The community grows.', desc: 'More members, more payouts, more proof — every payout posted on the Wall. The platform you are on right now is the result of every lesson learned since 2021.', milestone: true },
           ].map((item, i, arr) => (
             <div key={i} style={{ display: 'flex', gap: isMobile ? '20px' : '28px' }}>
               <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column' as const, alignItems: 'center', paddingTop: '4px' }}>
@@ -117,7 +131,7 @@ export default function Discovery() {
 
           <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(2, 1fr)', gap: '2px', background: 'rgba(26,26,26,0.06)' }}>
             {[
-              { name: 'Mauro Steenhoudt', role: 'Co-founder · Quant trading for props', desc: "Dropped out of business school, spent €15K on trading education that didn't work, found his own path through ICT and years of obsessive study. Came up with the idea for Flow Capitals so no one else has to pay that price.", quote: 'The blueprint cost me everything. Now it costs you nothing compared to what I paid.' },
+              { name: 'Mauro Steenhoudt', role: 'Co-founder · Quant trading for props', desc: "Dropped out of business school, spent more than $15K on trading education that didn't work, and found his own path through years of obsessive study. Came up with the idea for Flow Capitals so no one else has to pay that price. Teaches quant trading for prop firms.", quote: 'Every rule in the blueprint was paid for with a mistake. You do not have to make them.' },
               { name: 'Oliwier Kowal', role: 'Co-founder · ICT trading', desc: 'Co-founder of Flow Capitals, there from the very beginning. Teaches the ICT approach. Oliwier brings a methodical and analytical approach to mentorship — breaking down complex concepts into clear, actionable frameworks.', quote: 'Consistency is not a talent. It is a system. We teach you the system.' },
             ].map((member) => (
               <div key={member.name} style={{ background: '#ffffff', padding: isMobile ? '32px 24px' : '44px 40px' }}>
@@ -232,6 +246,8 @@ export default function Discovery() {
           >Our Method</a>
         </div>
       </section>
+
+      <Footer />
     </div>
   )
 }
