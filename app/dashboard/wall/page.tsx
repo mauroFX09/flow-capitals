@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState, useRef, type CSSProperties } from 'react'
 import { supabase } from '@/lib/supabase'
+import { ListSkeleton } from '@/components/Loaders'
 
 type PostType = 'payout' | 'certificate'
 
@@ -404,7 +405,7 @@ export default function TradingWall() {
 
       {/* Posts */}
       {loading ? (
-        <div style={{ textAlign: 'center' as const, padding: '80px', fontFamily: 'var(--font-playfair)', fontStyle: 'italic', color: textMuted }}>Loading...</div>
+        <ListSkeleton dark={dark} rows={6} height={260} grid />
       ) : posts.length === 0 ? (
         <div style={{ background: '#0d1e36', borderRadius: '16px', padding: isMobile ? '48px 24px' : '80px', textAlign: 'center' as const }}>
           <div style={{ fontFamily: 'var(--font-playfair)', fontStyle: 'italic', fontSize: isMobile ? '16px' : '20px', color: 'rgba(255,255,255,0.6)', marginBottom: '8px' }}>{emptyText}</div>

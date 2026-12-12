@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
+import { ListSkeleton } from '@/components/Loaders'
 import PrivateImage, { screenshotPath } from '@/components/PrivateImage'
 import { useIncognito } from '@/lib/hooks'
 import { usd } from '@/lib/money'
@@ -639,7 +640,7 @@ export default function TradesPage() {
       )}
 
       {loading ? (
-        <div style={{ textAlign: 'center', padding: '60px', fontFamily: 'var(--font-inter)', fontSize: '13px', color: textMuted }}>Loading…</div>
+        <ListSkeleton dark={dark} rows={6} height={56} />
       ) : trades.length === 0 && !showForm ? (
         <div style={{ textAlign: 'center', padding: '60px 20px', background: cardBg, border: `0.5px solid ${cardBorder}`, borderRadius: '18px', boxShadow: cardShadow }}>
           <div style={{ fontFamily: 'Georgia, serif', fontSize: '20px', fontWeight: 700, color: textPrimary, marginBottom: '8px' }}>No trades yet</div>

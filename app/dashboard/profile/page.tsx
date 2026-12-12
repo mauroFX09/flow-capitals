@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState, useRef } from 'react'
 import { supabase } from '@/lib/supabase'
+import { PageSkeleton } from '@/components/Loaders'
 import { useRouter } from 'next/navigation'
 import { PropAccount, PROP_PHASES, loadPropAccounts, sizeLabel } from '@/lib/propAccounts'
 
@@ -229,11 +230,7 @@ export default function ProfilePage() {
   const memberSince = profile.created_at ? new Date(profile.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '—'
   const passwordReady = !!newPassword && !!confirmPassword && !savingPassword
 
-  if (loading) return (
-    <div style={{ background: bg, minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div style={{ fontFamily: 'var(--font-playfair)', fontStyle: 'italic', color: textMuted }}>Loading...</div>
-    </div>
-  )
+  if (loading) return <PageSkeleton dark={dark} bg={bg} stats={3} />
 
   return (
     <div style={{ padding: isMobile ? '20px 16px' : '40px 48px', background: bg, minHeight: '100vh', boxSizing: 'border-box' }}>

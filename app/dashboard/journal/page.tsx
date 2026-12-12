@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
+import { PageSkeleton } from '@/components/Loaders'
 import { useDarkMode, useIncognito } from '@/lib/hooks'
 import type { Trade } from '@/lib/types'
 import { usd } from '@/lib/money'
@@ -519,13 +520,7 @@ export default function JournalDashboard() {
   const pnlColor = totalPnl >= 0 ? '#22c55e' : RED
   const recentTrades = [...trades].sort((a, b) => (b.trade_date > a.trade_date ? 1 : -1)).slice(0, 8)
 
-  if (loading) {
-    return (
-      <div style={{ minHeight: '100vh', background: pageBg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <div style={{ color: textMuted, fontFamily: 'var(--font-inter)', fontSize: '14px' }}>Loading…</div>
-      </div>
-    )
-  }
+  if (loading) return <PageSkeleton dark={dark} bg={pageBg} />
 
   const statCards = (
     <>

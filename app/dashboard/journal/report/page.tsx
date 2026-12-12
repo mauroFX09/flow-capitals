@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
+import { PageSkeleton } from '@/components/Loaders'
 import { useIncognito } from '@/lib/hooks'
 import { usd } from '@/lib/money'
 import { normalizeSession, winRateExBE } from '@/lib/sessions'
@@ -169,11 +170,7 @@ export default function ReportPage() {
     </div>
   )
 
-  if (loading) return (
-    <div style={{ minHeight: '100vh', background: pageBg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <span style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', color: textMuted }}>Loading…</span>
-    </div>
-  )
+  if (loading) return <PageSkeleton dark={dark} bg={pageBg} />
 
   if (trades.length === 0) return (
     <div style={{ minHeight: '100vh', background: pageBg, padding: isMobile ? '20px 16px' : '32px 32px' }}>

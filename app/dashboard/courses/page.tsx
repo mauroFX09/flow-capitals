@@ -1,6 +1,8 @@
 'use client'
+import Link from 'next/link'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { supabase } from '@/lib/supabase'
+import { ListSkeleton } from '@/components/Loaders'
 
 type Course = {
   id: string
@@ -173,7 +175,7 @@ export default function Courses() {
           <div style={{ ...eyebrow, marginBottom: '12px' }}>Premium only</div>
           <h1 style={{ fontFamily: 'var(--font-playfair)', fontSize: isMobile ? '24px' : '32px', fontWeight: '700', color: textPrimary, marginBottom: '12px' }}>Courses are part of Premium.</h1>
           <p style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', color: textMuted, lineHeight: '1.7', marginBottom: '24px' }}>Upgrade your membership to unlock both trading approaches, the full course library and every lesson video.</p>
-          <a href="/dashboard/upgrade" style={{ display: 'inline-block', background: '#2B5EA7', color: '#ffffff', padding: '12px 24px', borderRadius: '10px', textDecoration: 'none', fontFamily: 'var(--font-inter)', fontSize: '12px', fontWeight: '700' }}>See Premium →</a>
+          <Link href="/dashboard/upgrade" style={{ display: 'inline-block', background: '#2B5EA7', color: '#ffffff', padding: '12px 24px', borderRadius: '10px', textDecoration: 'none', fontFamily: 'var(--font-inter)', fontSize: '12px', fontWeight: '700' }}>See Premium →</Link>
         </div>
       </div>
     )
@@ -303,7 +305,7 @@ export default function Courses() {
       </div>
 
       {loading ? (
-        <div style={{ textAlign: 'center', padding: '60px', fontFamily: 'var(--font-playfair)', fontStyle: 'italic', color: textMuted }}>Loading courses…</div>
+        <ListSkeleton dark={dark} rows={4} height={200} grid />
       ) : (
         <>
           {/* ── Technical lessons: choose a mentor ── */}

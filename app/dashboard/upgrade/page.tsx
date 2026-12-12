@@ -1,4 +1,5 @@
 'use client'
+import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
 export default function UpgradePage() {
@@ -66,12 +67,12 @@ export default function UpgradePage() {
           >
             Apply for Premium →
           </a>
-          <a href="/dashboard" style={{ display: 'block', background: 'transparent', color: textMuted, fontFamily: 'var(--font-inter)', fontSize: '12px', letterSpacing: '0.1em', textTransform: 'uppercase' as const, padding: '14px', border: `0.5px solid ${cardBorder}`, cursor: 'pointer', borderRadius: '10px', fontWeight: '600', textAlign: 'center' as const, textDecoration: 'none', transition: 'all 0.2s' }}
+          <Link href="/dashboard" style={{ display: 'block', background: 'transparent', color: textMuted, fontFamily: 'var(--font-inter)', fontSize: '12px', letterSpacing: '0.1em', textTransform: 'uppercase' as const, padding: '14px', border: `0.5px solid ${cardBorder}`, cursor: 'pointer', borderRadius: '10px', fontWeight: '600', textAlign: 'center' as const, textDecoration: 'none', transition: 'all 0.2s' }}
             onMouseEnter={e => { e.currentTarget.style.borderColor = accent; e.currentTarget.style.color = accent }}
             onMouseLeave={e => { e.currentTarget.style.borderColor = cardBorder; e.currentTarget.style.color = textMuted }}
           >
             Back to Dashboard
-          </a>
+          </Link>
         </div>
       </div>
     </div>

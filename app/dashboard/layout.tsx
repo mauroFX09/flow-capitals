@@ -2,6 +2,12 @@
 import { useEffect, useState, useRef } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useRouter, usePathname } from 'next/navigation'
+import Link from 'next/link'
+import RouteProgress from '@/components/RouteProgress'
+import { BrandSplash } from '@/components/Loaders'
+
+// Tell the top progress bar a navigation started (for buttons that use router.push).
+function navStart() { if (typeof window !== 'undefined') window.dispatchEvent(new Event('fc-nav-start')) }
 
 const NAV_ITEMS = [
   { label: 'Home', href: '/dashboard', icon: '⊞', access: 'all' },
@@ -174,7 +180,7 @@ function MobileTopBar({ dark, onToggleDark, incognito, onToggleIncognito, sideba
           {incognito ? '🙈' : '👁'}
         </button>
         <button onClick={onToggleDark} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '16px', padding: '4px' }}>{dark ? '🌙' : '☀️'}</button>
-        <a href="/dashboard/profile"><AvatarCircle size={32} avatarUrl={avatarUrl} userEmail={userEmail} /></a>
+        <Link href="/dashboard/profile"><AvatarCircle size={32} avatarUrl={avatarUrl} userEmail={userEmail} /></Link>
       </div>
     </div>
   )
@@ -199,10 +205,10 @@ function MobileBottomNav({ pathname, moreOpen, setMoreOpen, isAdmin, isPremium, 
           }).map(item => {
             const active = pathname === item.href || pathname.startsWith(item.href + '/')
             return (
-              <a key={item.href} href={item.href} style={{ display: 'flex', alignItems: 'center', gap: '14px', padding: '14px 16px', borderRadius: '12px', textDecoration: 'none', background: active ? navActive : 'transparent', marginBottom: '2px' }}>
+              <Link key={item.href} href={item.href} style={{ display: 'flex', alignItems: 'center', gap: '14px', padding: '14px 16px', borderRadius: '12px', textDecoration: 'none', background: active ? navActive : 'transparent', marginBottom: '2px' }}>
                 <span style={{ fontSize: '20px', color: active ? accent : muted }}>{item.icon}</span>
                 <span style={{ fontFamily: 'var(--font-inter)', fontSize: '14px', color: active ? accent : text, fontWeight: active ? '600' : '400' }}>{item.label}</span>
-              </a>
+              </Link>
             )
           })}
           <div style={{ borderTop: `0.5px solid ${border}`, marginTop: '4px', paddingTop: '8px' }}>
@@ -387,14 +393,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const allDone = doneCount === checklistItems.length
   const inJournal = pathname.startsWith('/dashboard/journal')
 
-  if (loading) return (
-    <div style={{ background: bg, minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div style={{ fontFamily: 'var(--font-playfair)', fontStyle: 'italic', color: muted }}>Loading...</div>
-    </div>
-  )
+  if (loading) return <BrandSplash dark={dark} />
 
   return (
     <div style={{ display: 'flex', minHeight: '100vh', background: bg, fontFamily: 'var(--font-playfair)' }}>
+      <RouteProgress dark={dark} />
       {showOnboarding && (
         <OnboardingModal
           onboardingStep={onboardingStep}
@@ -442,7 +445,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               const journalActive = pathname === '/dashboard/journal' || pathname.startsWith('/dashboard/journal/')
 
               const mainLink = (
-                <a key={item.href} href={locked ? '/dashboard/upgrade' : item.href}
+                <Link key={item.href} href={locked ? '/dashboard/upgrade' : item.href}
                   title={collapsed ? item.label : undefined}
                   style={{ display: 'flex', alignItems: 'center', gap: collapsed ? '0' : '12px', padding: collapsed ? '10px 0' : '10px 10px', justifyContent: collapsed ? 'center' : 'flex-start', borderRadius: '8px', textDecoration: 'none', marginBottom: '2px', background: active ? navActive : 'transparent', borderLeft: collapsed ? 'none' : active ? '2px solid #2B5EA7' : '2px solid transparent', opacity: locked ? 0.5 : 1 }}
                   onMouseEnter={e => { if (!active) e.currentTarget.style.background = navHover }}
@@ -450,7 +453,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 >
                   <span style={{ fontSize: '18px', color: active ? '#2B5EA7' : adminItem ? accent : muted, flexShrink: 0 }}>{item.icon}</span>
                   {!collapsed && <span style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: active ? accent : adminItem ? accent : muted, fontWeight: active ? '600' : adminItem ? '600' : '400', whiteSpace: 'nowrap' as const, flex: 1 }}>{item.label}</span>}
-                </a>
+                </Link>
               )
 
               if (isJournal && journalActive && !collapsed) {
@@ -462,14 +465,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                         ? pathname === '/dashboard/journal'
                         : pathname === sub.href || pathname.startsWith(sub.href + '/')
                       return (
-                        <a key={sub.href} href={sub.href}
+                        <Link key={sub.href} href={sub.href}
                           style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 10px', borderRadius: '6px', textDecoration: 'none', marginBottom: '1px', background: subActive ? navActive : 'transparent' }}
                           onMouseEnter={e => { if (!subActive) e.currentTarget.style.background = navHover }}
                           onMouseLeave={e => { if (!subActive) e.currentTarget.style.background = 'transparent' }}
                         >
                           <div style={{ width: '5px', height: '5px', borderRadius: '50%', background: subActive ? accent : (dark ? 'rgba(255,255,255,0.2)' : 'rgba(26,26,26,0.2)'), flexShrink: 0 }} />
                           <span style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: subActive ? accent : muted, fontWeight: subActive ? '600' : '400', whiteSpace: 'nowrap' as const }}>{sub.label}</span>
-                        </a>
+                        </Link>
                       )
                     })}
                   </div>
@@ -491,12 +494,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 {checklistItems.map(item => {
                   const done = checklist[item.key as keyof typeof checklist]
                   return (
-                    <a key={item.key} href={done ? '#' : item.href} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 0', textDecoration: 'none' }}>
+                    <Link key={item.key} href={done ? '#' : item.href} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 0', textDecoration: 'none' }}>
                       <div style={{ width: '16px', height: '16px', borderRadius: '50%', border: `1.5px solid ${done ? accent : dark ? 'rgba(255,255,255,0.2)' : 'rgba(26,26,26,0.2)'}`, background: done ? accent : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                         {done && <span style={{ color: '#fff', fontSize: '9px', fontWeight: '700' }}>✓</span>}
                       </div>
                       <span style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: text, fontWeight: done ? 400 : 600, opacity: done ? 0.75 : 1 }}>{item.label}{done && <span style={{ color: accent, fontWeight: 600 }}> · Done</span>}</span>
-                    </a>
+                    </Link>
                   )
                 })}
               </div>
@@ -536,7 +539,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   </button>
                 </div>
 
-                <a href="/dashboard/profile" style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px', textDecoration: 'none', padding: '6px 4px', borderRadius: '8px' }}
+                <Link href="/dashboard/profile" style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px', textDecoration: 'none', padding: '6px 4px', borderRadius: '8px' }}
                   onMouseEnter={e => e.currentTarget.style.background = navHover}
                   onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
                 >
@@ -545,7 +548,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: text, fontWeight: '500', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' as const }}>{user?.email}</div>
                     <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', color: muted, textTransform: 'uppercase' as const }}>{role}</div>
                   </div>
-                </a>
+                </Link>
                 <button onClick={handleLogout} style={{ width: '100%', background: 'none', border: `0.5px solid ${border}`, color: muted, fontFamily: 'var(--font-inter)', fontSize: '10px', textTransform: 'uppercase' as const, padding: '7px', cursor: 'pointer', borderRadius: '6px' }}
                   onMouseEnter={e => { e.currentTarget.style.borderColor = '#dc3232'; e.currentTarget.style.color = '#dc3232' }}
                   onMouseLeave={e => { e.currentTarget.style.borderColor = border; e.currentTarget.style.color = muted }}
@@ -555,7 +558,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
                 <button onClick={toggleDark} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '16px' }} title={dark ? 'Light mode' : 'Dark mode'}>{dark ? '🌙' : '☀️'}</button>
                 <button onClick={toggleIncognito} style={{ background: incognito ? 'rgba(43,94,167,0.2)' : 'none', border: 'none', cursor: 'pointer', fontSize: '15px', borderRadius: '6px', padding: '2px 4px' }} title={incognito ? 'Incognito on' : 'Incognito off'}>{incognito ? '🙈' : '👁'}</button>
-                <a href="/dashboard/profile"><AvatarCircle size={30} avatarUrl={avatarUrl} userEmail={user?.email || ''} /></a>
+                <Link href="/dashboard/profile"><AvatarCircle size={30} avatarUrl={avatarUrl} userEmail={user?.email || ''} /></Link>
                 <button onClick={handleLogout} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '14px', color: muted }} title="Sign out"
                   onMouseEnter={e => e.currentTarget.style.color = '#dc3232'}
                   onMouseLeave={e => e.currentTarget.style.color = muted}
@@ -596,7 +599,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               ? pathname === '/dashboard/journal'
               : pathname === sub.href || pathname.startsWith(sub.href + '/')
             return (
-              <button key={sub.href} onClick={() => router.push(sub.href)} style={{
+              <button key={sub.href} onClick={() => { if (!subActive) navStart(); router.push(sub.href) }} style={{
                 flexShrink: 0, padding: '12px 14px', background: 'none', border: 'none',
                 borderBottom: `2px solid ${subActive ? accent : 'transparent'}`,
                 color: subActive ? accent : muted,
@@ -623,7 +626,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           muted={muted}
           text={text}
           navActive={navActive}
-          onNavigate={href => router.push(href)}
+          onNavigate={href => { if (href !== pathname) navStart(); router.push(href) }}
           onLogout={handleLogout}
         />
       )}
@@ -639,7 +642,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         paddingTop: isMobile ? (inJournal ? '100px' : '56px') : '0',
         paddingBottom: isMobile ? 'calc(72px + env(safe-area-inset-bottom))' : '0',
       }}>
-        {children}
+        <div key={pathname} className="fc-page-enter">
+          {children}
+        </div>
       </div>
     </div>
   )
