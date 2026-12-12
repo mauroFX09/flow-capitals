@@ -146,6 +146,8 @@ export default function ReportPage() {
     )
   }
 
+  const signColor = (v: number) => (v >= 0 ? green : red)
+
   const Row = ({ label, value, color, last, masked = false }: { label: string; value: string; color?: string; last?: boolean; masked?: boolean }) => (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '11px 0', borderBottom: last ? 'none' : `0.5px solid ${divider}` }}>
       <span style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', color: textMuted }}>{label}</span>
@@ -245,14 +247,12 @@ export default function ReportPage() {
           <div style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.1em', color: textMuted, marginBottom: '10px' }}>Total Trading Days</div>
           <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
             <div style={{ fontFamily: 'var(--font-inter)', fontSize: '32px', fontWeight: 800, color: textPrimary, lineHeight: 1, letterSpacing: '-0.03em' }}>{tradingDays.length}</div>
-            {badgeRow(winDays.length, 0, lossDays.length)}
           </div>
         </div>
         <div style={{ background: cardBg, border: `0.5px solid ${cardBorder}`, borderRadius: '18px', boxShadow: cardShadow, padding: '20px 22px' }}>
           <div style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.1em', color: textMuted, marginBottom: '10px' }}>Total Trades</div>
           <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
             <div style={{ fontFamily: 'var(--font-inter)', fontSize: '32px', fontWeight: 800, color: textPrimary, lineHeight: 1, letterSpacing: '-0.03em' }}>{trades.length}</div>
-            {badgeRow(wins.length, breakevens.length, losses.length)}
           </div>
         </div>
       </div>
@@ -268,12 +268,17 @@ export default function ReportPage() {
         </Section>
 
         <Section title="Performance Extremes">
-          {bestMonth  && <Row label={`Best Month (${formatMonth(bestMonth[0])})`}   value={fmt(bestMonth[1])}  color={green} masked />}
-          {worstMonth && <Row label={`Worst Month (${formatMonth(worstMonth[0])})`} value={fmt(worstMonth[1])} color={red} masked />}
-          <Row label="Largest Win"  value={fmt(largestWin)}  color={green} masked />
-          <Row label="Largest Loss" value={fmt(largestLoss)} color={red} masked />
-          <Row label="Best Day"     value={fmt(bestDay)}     color={green} masked />
-          <Row label="Worst Day"    value={fmt(worstDay)}    color={red} masked last />
+          {/* Best/worst month only mean something once there are 2+ months. Every value is coloured by its sign. */}
+          {months.length >= 2 && bestMonth
+            ? <Row label={`Best Month (${formatMonth(bestMonth[0])})`} value={fmt(bestMonth[1])} color={signColor(bestMonth[1])} masked />
+            : <Row label="Best Month" value="—" />}
+          {months.length >= 2 && worstMonth
+            ? <Row label={`Worst Month (${formatMonth(worstMonth[0])})`} value={fmt(worstMonth[1])} color={signColor(worstMonth[1])} masked />
+            : <Row label="Worst Month" value="—" />}
+          <Row label="Largest Win"  value={fmt(largestWin)}  color={signColor(largestWin)} masked />
+          <Row label="Largest Loss" value={fmt(largestLoss)} color={signColor(largestLoss)} masked />
+          <Row label="Best Day"     value={fmt(bestDay)}     color={signColor(bestDay)} masked />
+          <Row label="Worst Day"    value={fmt(worstDay)}    color={signColor(worstDay)} masked last />
         </Section>
       </div>
 
