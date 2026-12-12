@@ -57,7 +57,7 @@ export default function Footer() {
             { label: 'Instagram', href: '#' },
             { label: 'Facebook', href: '#' },
             { label: 'YouTube', href: '#' },
-            { label: 'Discord (Free)', href: '#' },
+            { label: 'Discord', href: '#' },
           ].map(link => (
             <a key={link.label} href={link.href} style={{ display: 'block', fontSize: '13px', color: 'rgba(255,255,255,0.5)', textDecoration: 'none', marginBottom: '10px', transition: 'color 0.2s' }}
               onMouseEnter={e => e.currentTarget.style.color = '#7aaee8'}

@@ -47,6 +47,7 @@ type WallPost = {
   caption: string | null
   is_public: boolean
   post_type?: string | null
+  on_website?: boolean | null
   created_at: string
 }
 
@@ -421,6 +422,11 @@ export default function AdminPage() {
     loadStats()
   }
 
+  async function toggleOnWebsite(post: WallPost) {
+    const { error } = await supabase.from('wall_posts').update({ on_website: !post.on_website }).eq('id', post.id)
+    if (!error) setWallPosts(prev => prev.map(p => p.id === post.id ? { ...p, on_website: !post.on_website } : p))
+  }
+
   async function deleteWallPost(id: string) {
     setPending(null)
     await supabase.from('wall_posts').delete().eq('id', id)
@@ -564,7 +570,7 @@ export default function AdminPage() {
   ]
 
   const memberCols = isMobile ? '1fr' : 'minmax(0, 2.2fr) 130px 110px 110px minmax(250px, 1.6fr)'
-  const wallCols = isMobile ? '1fr' : '72px minmax(0, 1.3fr) minmax(0, 2fr) 110px 110px 170px'
+  const wallCols = isMobile ? '1fr' : '72px minmax(0, 1.3fr) minmax(0, 2fr) 110px 110px 250px'
 
   return (
     <div style={{ padding: isMobile ? '20px 16px' : '40px 48px', background: bg, minHeight: '100vh', boxSizing: 'border-box' }}>
@@ -584,7 +590,7 @@ export default function AdminPage() {
           {[
             { label: 'Members', value: stats.totalMembers, sub: 'all accounts', color: textPrimary },
             { label: 'Premium', value: stats.premiumMembers, sub: 'paying members', color: BRAND },
-            { label: 'Standard', value: stats.standardMembers, sub: 'free plan', color: SLATE },
+            { label: 'Standard', value: stats.standardMembers, sub: 'monthly plan', color: SLATE },
             { label: 'Admins', value: stats.adminMembers, sub: 'full access', color: accent },
             { label: 'Trades logged', value: stats.totalTrades, sub: 'all members', color: textPrimary },
             { label: 'Wall posts', value: stats.totalWallPosts, sub: stats.privateWallPosts > 0 ? `${stats.privateWallPosts} private` : 'all public', color: textPrimary },
@@ -861,6 +867,7 @@ export default function AdminPage() {
                     <div style={{ display: 'flex', gap: '6px', marginTop: '3px', flexWrap: 'wrap' as const }}>
                       <span style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', fontWeight: 600, color: isCert ? SLATE : BRAND }}>{isCert ? 'Certificate' : 'Payout'}</span>
                       {!post.is_public && <span style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', fontWeight: 600, color: AMBER }}>· Hidden</span>}
+                      {post.on_website && post.is_public && <span style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', fontWeight: 600, color: GREEN }}>· On website</span>}
                     </div>
                   </div>
                   <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: textMuted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' as const }}>{post.caption || '—'}</div>
@@ -872,6 +879,9 @@ export default function AdminPage() {
                     ) : (
                       <>
                         <button onClick={() => toggleWallPost(post)} style={ghostBtn}>{post.is_public ? 'Hide' : 'Show'}</button>
+                        {post.is_public && post.screenshot_url && (
+                          <button onClick={() => toggleOnWebsite(post)} title="Show this post in the payout slideshow on the public website (first name only)" style={{ ...ghostBtn, color: post.on_website ? GREEN : textPrimary }}>{post.on_website ? '✓ Website' : '+ Website'}</button>
+                        )}
                         <button onClick={() => setPending({ type: 'wall', id: post.id })} style={dangerBtn}>Delete</button>
                       </>
                     )}
@@ -1028,7 +1038,7 @@ export default function AdminPage() {
               {messagesLoading ? (
                 <div style={emptyState}>Loading messages…</div>
               ) : !messagesAvailable ? (
-                <div style={emptyState}>The messages table does not exist yet. Run supabase/contact-messages.sql in the Supabase SQL Editor.</div>
+                <div style={emptyState}>The messages table does not exist yet. Run supabase/public-site.sql in the Supabase SQL Editor.</div>
               ) : visible.length === 0 ? (
                 <div style={emptyState}>{messageFilter === 'open' ? 'No open messages' : 'No messages'}</div>
               ) : visible.map((m, idx) => {

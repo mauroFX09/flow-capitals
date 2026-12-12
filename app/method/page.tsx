@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef } from 'react'
 import Nav from '@/components/Nav'
 import Footer from '@/components/Footer'
+import PayoutSlideshow from '@/components/PayoutSlideshow'
 
 const ROADMAP = [
   { num: '01', title: 'Market Foundations', sub: 'Understanding the world you are entering', points: ['How the global economy is structured and what drives it', 'The different markets — Forex, Indices, Commodities explained clearly', 'How central banks and institutions move price', 'Market sessions, liquidity windows, and timing', 'Price action fundamentals — reading charts without indicators', 'Market structure, order flow, and ICT core concepts', 'Premium: weekly 1-on-1 call to guide your foundation personally'] },
@@ -242,6 +243,9 @@ export default function Method() {
         </div>
         <RoadmapChart stages={ROADMAP} isMobile={isMobile} />
       </section>
+
+      {/* PAYOUTS — approved Wall posts (hidden until at least one is switched on in Admin → Wall) */}
+      <PayoutSlideshow title="Where the roadmap leads." subtitle="Real payouts from the founders and our members, straight from the Flow Capitals Payout Wall." />
 
       {/* YOUR WEEK */}
       <section style={{ padding: p, background: '#ffffff' }}>
