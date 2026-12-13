@@ -103,15 +103,16 @@ export default function Discovery() {
             { year: '2025', title: 'First members. First payouts.', desc: 'The first students joined the blueprint. Mauro and Oliwier began mentoring members side by side, each with his own approach: quant trading for prop firms (Mauro) and ICT (Oliwier).', milestone: false },
             { year: '2026', title: 'The community grows.', desc: 'More members, more payouts, more proof — every payout posted on the Wall. The platform you are on right now is the result of every lesson learned since 2021.', milestone: true },
           ].map((item, i, arr) => (
-            <div key={i} style={{ display: 'flex', gap: isMobile ? '20px' : '28px' }}>
-              <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column' as const, alignItems: 'center', paddingTop: '4px' }}>
-                <div style={{ width: item.milestone ? '16px' : '12px', height: item.milestone ? '16px' : '12px', borderRadius: '50%', background: item.milestone ? '#2B5EA7' : '#ffffff', border: '2px solid #2B5EA7', flexShrink: 0, boxShadow: item.milestone ? '0 0 0 4px rgba(43,94,167,0.1)' : 'none' }} />
-                {i < arr.length - 1 && <div style={{ width: '1px', height: '64px', background: 'rgba(43,94,167,0.15)', marginTop: '3px' }} />}
+            <div key={i} style={{ display: 'flex', gap: isMobile ? '16px' : '28px' }}>
+              {/* Dot + line: the line stretches to the next dot, however long the text is */}
+              <div style={{ width: '20px', flexShrink: 0, display: 'flex', flexDirection: 'column' as const, alignItems: 'center', paddingTop: '3px' }}>
+                <div style={{ width: item.milestone ? '16px' : '12px', height: item.milestone ? '16px' : '12px', boxSizing: 'border-box' as const, borderRadius: '50%', background: item.milestone ? '#2B5EA7' : '#ffffff', border: '2px solid #2B5EA7', flexShrink: 0, boxShadow: item.milestone ? '0 0 0 4px rgba(43,94,167,0.1)' : 'none' }} />
+                {i < arr.length - 1 && <div style={{ width: '1px', flex: 1, minHeight: '24px', background: 'rgba(43,94,167,0.2)', marginTop: '6px' }} />}
               </div>
-              <div style={{ paddingBottom: i < arr.length - 1 ? '16px' : '0' }}>
+              <div style={{ flex: 1, minWidth: 0, paddingBottom: i < arr.length - 1 ? (isMobile ? '32px' : '36px') : '0' }}>
                 <div style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', color: item.milestone ? '#2B5EA7' : '#8a8070', letterSpacing: '0.1em', marginBottom: '4px', textTransform: 'uppercase' as const, fontWeight: item.milestone ? '700' : '400' }}>{item.year}{item.milestone ? ' — Milestone' : ''}</div>
                 <div style={{ fontFamily: 'var(--font-playfair)', fontSize: isMobile ? '15px' : '17px', fontWeight: '700', color: item.milestone ? '#2B5EA7' : '#1a1a1a', marginBottom: '6px' }}>{item.title}</div>
-                <div style={{ fontFamily: 'var(--font-playfair)', fontSize: '14px', color: '#6a6060', lineHeight: '1.7' }}>{item.desc}</div>
+                <div style={{ fontFamily: 'var(--font-playfair)', fontSize: isMobile ? '14px' : '15px', color: '#6a6060', lineHeight: '1.75' }}>{item.desc}</div>
               </div>
             </div>
           ))}
@@ -195,7 +196,7 @@ export default function Discovery() {
                   if (line) line.style.background = '#2B5EA7'
                 }}
               >
-                <div className="card-num" style={{ fontFamily: 'var(--font-playfair)', fontSize: '96px', fontWeight: '700', color: 'rgba(43,94,167,0.06)', lineHeight: 1, position: 'absolute', top: '12px', right: '20px', letterSpacing: '-2px', userSelect: 'none' as const, transition: 'color 0.25s', pointerEvents: 'none' }}>{item.num}</div>
+                <div className="card-num" style={{ fontFamily: 'var(--font-playfair)', fontSize: isMobile ? '64px' : '96px', fontWeight: '700', color: 'rgba(43,94,167,0.06)', lineHeight: 1, position: 'absolute', top: '12px', right: '20px', letterSpacing: '-2px', userSelect: 'none' as const, transition: 'color 0.25s', pointerEvents: 'none' }}>{item.num}</div>
                 <div className="card-line" style={{ width: '28px', height: '2px', background: '#2B5EA7', marginBottom: '20px', transition: 'background 0.25s' }} />
                 <div className="card-title" style={{ fontFamily: 'var(--font-playfair)', fontSize: '18px', fontWeight: '700', color: '#1a1a1a', marginBottom: '10px', transition: 'color 0.25s' }}>{item.title}</div>
                 <div className="card-desc" style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', color: '#8a8070', lineHeight: '1.75', transition: 'color 0.25s' }}>{item.desc}</div>
@@ -213,7 +214,7 @@ export default function Discovery() {
           </div>
           <h2 style={{ fontFamily: 'var(--font-playfair)', fontSize: isMobile ? '28px' : '44px', fontWeight: '700', color: '#ffffff', marginBottom: '0', letterSpacing: '-1px' }}>What Flow Capitals stands for.</h2>
           <div style={{ width: '40px', height: '3px', background: '#2B5EA7', margin: '24px auto 48px' }} />
-          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr 1fr' : 'repeat(4,1fr)', gap: isMobile ? '12px' : '24px', textAlign: 'left' as const }}>
+          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(4,1fr)', gap: isMobile ? '10px' : '24px', textAlign: 'left' as const }}>
             {[
               { title: 'Honesty', desc: 'We tell you what trading actually takes. No overnight success stories. No magic strategies. Just the truth about the work required.' },
               { title: 'Data', desc: 'Every decision is backed by data. Your journal, your backtest, your live results. Never feelings, never hope.' },

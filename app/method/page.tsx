@@ -42,6 +42,7 @@ function RoadmapChart({ stages, isMobile }: { stages: typeof ROADMAP, isMobile: 
   const containerRef = useRef<HTMLDivElement>(null)
   const svgRef = useRef<SVGPathElement>(null)
   const [pathLength, setPathLength] = useState(1200)
+  const [mobileOpen, setMobileOpen] = useState<number | null>(0)
 
   const W = 420
   const H = 520
@@ -88,37 +89,50 @@ function RoadmapChart({ stages, isMobile }: { stages: typeof ROADMAP, isMobile: 
   const active = stages[activeIdx]
   const drawnLength = scrollProgress * pathLength
 
-  // Mobile: vertical card list instead of scroll-driven chart
+  // Mobile: a clean vertical timeline. Tap a stage to open its details.
   if (isMobile) {
     return (
-      <div style={{ padding: '0 0 40px' }}>
-        {stages.map((stage, i) => (
-          <div key={stage.num} style={{ borderBottom: '0.5px solid rgba(26,26,26,0.08)' }}>
-            {/* Stage header */}
-            <div style={{ background: '#0d1e36', padding: '28px 24px', display: 'flex', alignItems: 'center', gap: '16px' }}>
-              <div style={{ fontFamily: 'var(--font-playfair)', fontSize: '48px', fontWeight: '700', color: 'rgba(122,174,232,0.2)', lineHeight: 1, flexShrink: 0 }}>{stage.num}</div>
-              <div>
-                <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', color: '#7aaee8', letterSpacing: '0.12em', textTransform: 'uppercase' as const, marginBottom: '4px' }}>Stage {stage.num}</div>
-                <div style={{ fontFamily: 'var(--font-playfair)', fontSize: '20px', fontWeight: '700', color: '#ffffff', lineHeight: 1.2 }}>{stage.title}</div>
-                <div style={{ fontFamily: 'var(--font-playfair)', fontStyle: 'italic', fontSize: '12px', color: '#7aaee8', marginTop: '4px' }}>{stage.sub}</div>
+      <div style={{ padding: '8px 24px 48px' }}>
+        {stages.map((stage, i) => {
+          const open = mobileOpen === i
+          const last = i === stages.length - 1
+          return (
+            <div key={stage.num} style={{ display: 'flex', gap: '16px' }}>
+              {/* Number + connecting line */}
+              <div style={{ width: '36px', flexShrink: 0, display: 'flex', flexDirection: 'column' as const, alignItems: 'center' }}>
+                <div style={{ width: '36px', height: '36px', borderRadius: '50%', boxSizing: 'border-box' as const, border: '1.5px solid #2B5EA7', background: open ? '#2B5EA7' : '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, transition: 'background 0.25s' }}>
+                  <span style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', fontWeight: 700, color: open ? '#ffffff' : '#2B5EA7' }}>{i + 1}</span>
+                </div>
+                {!last && <div style={{ width: '1.5px', flex: 1, minHeight: '20px', background: 'rgba(43,94,167,0.2)' }} />}
+              </div>
+
+              <div style={{ flex: 1, minWidth: 0, paddingBottom: last ? 0 : '20px' }}>
+                <button onClick={() => setMobileOpen(open ? null : i)} aria-expanded={open}
+                  style={{ width: '100%', background: 'none', border: 'none', padding: '6px 0 0', textAlign: 'left' as const, cursor: 'pointer', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px' }}>
+                  <span>
+                    <span style={{ display: 'block', fontFamily: 'var(--font-playfair)', fontSize: '18px', fontWeight: 700, color: '#1a1a1a', lineHeight: 1.25 }}>{stage.title}</span>
+                    <span style={{ display: 'block', fontFamily: 'var(--font-playfair)', fontStyle: 'italic', fontSize: '13px', color: '#8a8070', marginTop: '4px', lineHeight: 1.45 }}>{stage.sub}</span>
+                  </span>
+                  <span style={{ fontFamily: 'var(--font-inter)', fontSize: '18px', color: '#2B5EA7', lineHeight: 1, marginTop: '2px', transform: open ? 'rotate(45deg)' : 'none', transition: 'transform 0.25s', flexShrink: 0 }}>+</span>
+                </button>
+
+                {open && (
+                  <div style={{ marginTop: '14px', background: '#ffffff', border: '0.5px solid rgba(26,26,26,0.08)', padding: '18px 18px 16px', display: 'flex', flexDirection: 'column' as const, gap: '10px' }}>
+                    {stage.points.map((point, j) => {
+                      const isPremium = point.startsWith('Premium:')
+                      return (
+                        <div key={j} style={{ display: 'flex', gap: '10px', alignItems: 'flex-start' }}>
+                          <div style={{ width: '5px', height: '5px', background: isPremium ? '#7aaee8' : '#2B5EA7', borderRadius: '50%', flexShrink: 0, marginTop: '8px' }} />
+                          <span style={{ fontFamily: isPremium ? 'var(--font-playfair)' : 'var(--font-inter)', fontStyle: isPremium ? 'italic' : 'normal', fontSize: '13px', color: isPremium ? '#2B5EA7' : '#3a3530', lineHeight: '1.65' }}>{point}</span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
               </div>
             </div>
-            {/* Stage content */}
-            <div style={{ background: '#ffffff', padding: '24px' }}>
-              <div style={{ display: 'flex', flexDirection: 'column' as const, gap: '8px' }}>
-                {stage.points.map((point, j) => {
-                  const isPremium = point.startsWith('Premium:')
-                  return (
-                    <div key={j} style={{ display: 'flex', gap: '10px', alignItems: 'flex-start' }}>
-                      <div style={{ width: '5px', height: '5px', background: isPremium ? '#7aaee8' : '#2B5EA7', borderRadius: '50%', flexShrink: 0, marginTop: '6px' }} />
-                      <span style={{ fontFamily: isPremium ? 'var(--font-playfair)' : 'var(--font-inter)', fontStyle: isPremium ? 'italic' : 'normal', fontSize: '13px', color: isPremium ? '#2B5EA7' : '#3a3530', lineHeight: '1.65' }}>{point}</span>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          </div>
-        ))}
+          )
+        })}
       </div>
     )
   }
@@ -298,8 +312,8 @@ export default function Method() {
               <p style={{ fontFamily: 'var(--font-inter)', fontSize: '14px', color: '#6a6060', lineHeight: '1.85', marginBottom: '28px' }}>You watch. You learn. You apply. You build your own rhythm. For the self-motivated trader who knows how to take information and work with it independently — this is your path.</p>
               <div style={{ display: 'flex', flexDirection: 'column' as const, gap: '10px', marginBottom: '28px' }}>
                 {['1 live group call per week', 'Pre-market analysis every session', 'Full trading journal access', 'Wall of payouts — community proof'].map((item, i) => (
-                  <div key={i} style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-                    <div style={{ width: '5px', height: '5px', borderRadius: '50%', background: '#2B5EA7', flexShrink: 0 }} />
+                  <div key={i} style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
+                    <div style={{ width: '5px', height: '5px', borderRadius: '50%', background: '#2B5EA7', flexShrink: 0, marginTop: '7px' }} />
                     <span style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', color: '#3a3530' }}>{item}</span>
                   </div>
                 ))}
@@ -315,8 +329,8 @@ export default function Method() {
               <p style={{ fontFamily: 'var(--font-inter)', fontSize: '14px', color: 'rgba(255,255,255,0.65)', lineHeight: '1.85', marginBottom: '28px' }}>The weekly 1-on-1 call is the core of this membership. Every week you sit down with your mentor and go through exactly where you are — what is working, what is not, and what to focus on next.</p>
               <div style={{ display: 'flex', flexDirection: 'column' as const, gap: '10px', marginBottom: '28px' }}>
                 {['Everything in Standard', 'Full course library — both technical tracks', '2 Premium group calls per week', 'Weekly 1-on-1 personal call', 'Private Discord community', 'Direct access to your mentor'].map((item, i) => (
-                  <div key={i} style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-                    <div style={{ width: '5px', height: '5px', borderRadius: '50%', background: '#7aaee8', flexShrink: 0 }} />
+                  <div key={i} style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
+                    <div style={{ width: '5px', height: '5px', borderRadius: '50%', background: '#7aaee8', flexShrink: 0, marginTop: '7px' }} />
                     <span style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', color: 'rgba(255,255,255,0.8)' }}>{item}</span>
                   </div>
                 ))}
