@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from 'react'
 import Nav from '@/components/Nav'
 import Footer from '@/components/Footer'
 import PayoutSlideshow from '@/components/PayoutSlideshow'
+import { TapList, ReadMore } from '@/components/MobileTap'
 
 const ROADMAP = [
   { num: '01', title: 'Market Foundations', sub: 'Understanding the world you are entering', points: ['How the global economy is structured and what drives it', 'The different markets — Forex, Indices, Commodities explained clearly', 'How central banks and institutions move price', 'Market sessions, liquidity windows, and timing', 'Price action fundamentals — reading charts without indicators', 'Market structure, order flow, and ICT core concepts', 'Premium: weekly 1-on-1 call to guide your foundation personally'] },
@@ -15,6 +16,13 @@ const ROADMAP = [
 ]
 
 // What each membership gets every week. No fixed days here: exact days and times live in the member calendar.
+const PRINCIPLES = [
+  { num: '01', title: 'Data over feelings', desc: 'Every decision is based on your journal data, your backtest results, your real performance — never on how you feel about a trade.' },
+  { num: '02', title: 'Gates between stages', desc: 'You earn the right to move to the next stage. No rushing, no skipping. Each gate protects your capital and your psychology.' },
+  { num: '03', title: 'Psychology first', desc: 'The strategy is the easy part. The hard part is executing it under pressure. We spend as much time on the mind as on the chart.' },
+  { num: '04', title: 'Personalised path', desc: 'Your trading plan is built around your life — your schedule, your personality, your risk tolerance. Not a one-size-fits-all system.' },
+]
+
 const WEEK = {
   standard: {
     name: 'Standard',
@@ -261,8 +269,8 @@ export default function Method() {
       {/* PAYOUTS — approved Wall posts (hidden until at least one is switched on in Admin → Wall) */}
       <PayoutSlideshow title="Where the roadmap leads." subtitle="Real payouts from the founders and our members, straight from the Flow Capitals Payout Wall." />
 
-      {/* YOUR WEEK */}
-      <section style={{ padding: p, background: '#ffffff' }}>
+      {/* YOUR WEEK — desktop only; on mobile the membership cards below already list this */}
+      {!isMobile && <section style={{ padding: p, background: '#ffffff' }}>
         <div style={{ maxWidth: '1100px', margin: '0 auto' }}>
           <h2 style={{ fontFamily: 'var(--font-playfair)', fontSize: isMobile ? '28px' : '36px', fontWeight: '700', color: '#1a1a1a', marginBottom: '8px' }}>Your Week</h2>
           <p style={{ fontFamily: 'var(--font-playfair)', fontStyle: 'italic', fontSize: '15px', color: '#8a8070', marginBottom: '32px' }}>Live calls with the mentors every week. Exact days and times are posted in the member calendar.</p>
@@ -291,7 +299,7 @@ export default function Method() {
             })}
           </div>
         </div>
-      </section>
+      </section>}
 
       {/* STANDARD VS PREMIUM */}
       <section style={{ padding: p, background: '#F5F2EC' }}>
@@ -308,8 +316,10 @@ export default function Method() {
             <div style={{ background: '#ffffff', padding: isMobile ? '32px 24px' : '48px 44px' }}>
               <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', letterSpacing: '0.16em', textTransform: 'uppercase' as const, color: '#8a8070', marginBottom: '8px' }}>Standard</div>
               <h3 style={{ fontFamily: 'var(--font-playfair)', fontSize: '28px', fontWeight: '700', color: '#1a1a1a', letterSpacing: '-0.5px', marginBottom: '16px' }}>The Self-Directed Path.</h3>
+              <ReadMore isMobile={isMobile} height={0} fade="#ffffff">
               <p style={{ fontFamily: 'var(--font-inter)', fontSize: '14px', color: '#6a6060', lineHeight: '1.85', marginBottom: '16px' }}>As a Standard member you are the observer — and that is a position of strength. You move at your own pace, in a context where clarity grows without pressure.</p>
               <p style={{ fontFamily: 'var(--font-inter)', fontSize: '14px', color: '#6a6060', lineHeight: '1.85', marginBottom: '28px' }}>You watch. You learn. You apply. You build your own rhythm. For the self-motivated trader who knows how to take information and work with it independently — this is your path.</p>
+              </ReadMore>
               <div style={{ display: 'flex', flexDirection: 'column' as const, gap: '10px', marginBottom: '28px' }}>
                 {['1 live group call per week', 'Pre-market analysis every session', 'Full trading journal access', 'Wall of payouts — community proof'].map((item, i) => (
                   <div key={i} style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
@@ -325,8 +335,10 @@ export default function Method() {
             <div style={{ background: '#0d1e36', padding: isMobile ? '32px 24px' : '48px 44px' }}>
               <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', letterSpacing: '0.16em', textTransform: 'uppercase' as const, color: '#7aaee8', marginBottom: '8px' }}>Premium</div>
               <h3 style={{ fontFamily: 'var(--font-playfair)', fontSize: '28px', fontWeight: '700', color: '#ffffff', letterSpacing: '-0.5px', marginBottom: '16px' }}>Personal Guidance.</h3>
+              <ReadMore isMobile={isMobile} height={0} fade="#0d1e36" dark>
               <p style={{ fontFamily: 'var(--font-inter)', fontSize: '14px', color: 'rgba(255,255,255,0.65)', lineHeight: '1.85', marginBottom: '16px' }}>As a Premium member you have a mentor in your corner every single week. Not a recording. Not a chatbot. A real trader who has walked this path.</p>
               <p style={{ fontFamily: 'var(--font-inter)', fontSize: '14px', color: 'rgba(255,255,255,0.65)', lineHeight: '1.85', marginBottom: '28px' }}>The weekly 1-on-1 call is the core of this membership. Every week you sit down with your mentor and go through exactly where you are — what is working, what is not, and what to focus on next.</p>
+              </ReadMore>
               <div style={{ display: 'flex', flexDirection: 'column' as const, gap: '10px', marginBottom: '28px' }}>
                 {['Everything in Standard', 'Full course library — both technical tracks', '2 Premium group calls per week', 'Weekly 1-on-1 personal call', 'Private Discord community', 'Direct access to your mentor'].map((item, i) => (
                   <div key={i} style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
@@ -362,17 +374,17 @@ export default function Method() {
               Slow down to<br /><span style={{ color: '#2B5EA7', fontStyle: 'italic' }}>go faster.</span>
             </h2>
             <div style={{ width: '40px', height: '3px', background: '#2B5EA7', margin: '24px 0' }} />
+            <ReadMore isMobile={isMobile} height={120}>
             <p style={{ fontFamily: 'var(--font-playfair)', fontSize: '15px', color: '#3a3530', lineHeight: '1.85', marginBottom: '18px' }}>Every mistake I made — losing my entire account, paying more than $15K for the wrong education, moving to live capital too soon — happened because I rushed.</p>
             <p style={{ fontFamily: 'var(--font-playfair)', fontSize: '15px', color: '#3a3530', lineHeight: '1.85', marginBottom: '18px' }}>The Flow Capitals method is built on the opposite principle. Each stage has a gate. You do not move forward until your data proves you are ready. Not your feelings — your data.</p>
             <p style={{ fontFamily: 'var(--font-playfair)', fontSize: '15px', color: '#3a3530', lineHeight: '1.85' }}>This is how you build a trading career that lasts. Not a winning streak — a career.</p>
+            </ReadMore>
           </div>
+          {isMobile ? (
+            <TapList items={PRINCIPLES.map(item => ({ key: item.num, kicker: item.num, title: item.title, body: item.desc }))} />
+          ) : (
           <div style={{ display: 'flex', flexDirection: 'column' as const, gap: '12px' }}>
-            {[
-              { num: '01', title: 'Data over feelings', desc: 'Every decision is based on your journal data, your backtest results, your real performance — never on how you feel about a trade.' },
-              { num: '02', title: 'Gates between stages', desc: 'You earn the right to move to the next stage. No rushing, no skipping. Each gate protects your capital and your psychology.' },
-              { num: '03', title: 'Psychology first', desc: 'The strategy is the easy part. The hard part is executing it under pressure. We spend as much time on the mind as on the chart.' },
-              { num: '04', title: 'Personalised path', desc: 'Your trading plan is built around your life — your schedule, your personality, your risk tolerance. Not a one-size-fits-all system.' },
-            ].map(item => (
+            {PRINCIPLES.map(item => (
               <div key={item.num} style={{ display: 'flex', gap: '20px', padding: '20px 24px', background: '#ffffff', border: '0.5px solid rgba(26,26,26,0.08)' }}>
                 <div style={{ fontFamily: 'var(--font-playfair)', fontSize: '22px', fontWeight: '700', color: 'rgba(43,94,167,0.15)', flexShrink: 0, lineHeight: 1, paddingTop: '2px' }}>{item.num}</div>
                 <div>
@@ -382,6 +394,7 @@ export default function Method() {
               </div>
             ))}
           </div>
+          )}
         </div>
       </section>
 

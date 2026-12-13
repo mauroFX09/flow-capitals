@@ -2,9 +2,45 @@
 import { useEffect, useState } from 'react'
 import Nav from '@/components/Nav'
 import Footer from '@/components/Footer'
+import { TapList, ReadMore } from '@/components/MobileTap'
+
+const STORY = [
+  'Flow Capitals started with a question Mauro Steenhoudt kept asking himself: <strong>why is good trading education so hard to find?</strong> He dropped out of International Business at 20, researched every online business model, and chose trading. Numbers, data, markets. It matched who he is.',
+  'Over the next two years he invested more than <strong>$15,000 in trading education</strong>. Multiple mentors, multiple programs. He picked up risk management and journaling, but none of it gave him a foundation that fit his personality.',
+  'Then he found <strong>ICT</strong> and studied it like a university degree, until he had built a strategy entirely his own. He moved to live capital too soon and lost everything. He went back to work, saved, started over, and this time trusted the process. It worked: consistent payouts, funded accounts, a real track record.',
+  'From the very beginning, Mauro was not alone. <strong>Oliwier Kowal</strong> was there from day one, and together they founded Flow Capitals. Mauro came up with the idea; Oliwier helped build it into what it is today. Mauro now teaches quant trading for prop firms, Oliwier teaches the ICT approach.',
+  '<strong>Flow Capitals exists so nobody has to pay what we paid or lose what we lost to find what we found.</strong>',
+]
+
+const TIMELINE = [
+  { year: '2021', title: 'The decision', desc: 'Mauro dropped out of International Business, refused the corporate path and researched every online business model. Trading was the one that fit.', milestone: false },
+  { year: '2022', title: 'First investment', desc: 'Went back to work and saved. Invested the first $5,000+ into trading education. The strategy never clicked — but the foundation of risk management and journaling was laid.', milestone: false },
+  { year: '2023', title: '$15,000+ spent. Still searching.', desc: 'Total invested in mentors and programs passed $15,000. Found ICT on YouTube. Studied it with the intensity of a university degree. The missing piece was finally found.', milestone: false },
+  { year: '2023', title: 'The expensive lesson', desc: 'Built a personalised strategy and moved to live capital too soon. Lost everything. Back to working for a boss. Saved again. But this time, the blueprint existed.', milestone: false },
+  { year: '2024', title: 'Flow Capitals founded.', desc: 'Returned with patience and followed the blueprint exactly. Consistent payouts, multiple funded accounts, a verified track record. Mauro came up with the idea for Flow Capitals, and Oliwier Kowal was there from the very beginning as co-founder. Together they launched it to give every serious trader the path they had to build alone.', milestone: true },
+  { year: '2025', title: 'First members. First payouts.', desc: 'The first students joined the blueprint. Mauro and Oliwier began mentoring members side by side, each with his own approach: quant trading for prop firms (Mauro) and ICT (Oliwier).', milestone: false },
+  { year: '2026', title: 'The community grows.', desc: 'More members, more payouts, more proof — every payout posted on the Wall. The platform you are on right now is the result of every lesson learned since 2021.', milestone: true },
+]
+
+const WHAT_WE_ARE = [
+  { num: 'I', title: 'Real methodology', desc: 'Built from years of live trading, not from a course someone else sold. Every concept is battle-tested in real markets with real money.' },
+  { num: 'II', title: 'Psychology first', desc: 'The strategy is 30% of the game. Psychology is 70%. We spend as much time on the mind as on the chart — because that is where trading is won or lost.' },
+  { num: 'III', title: 'Journal-driven', desc: 'Every member tracks every trade. Performance is measured by data, not feelings. This is how you find your edge and keep it.' },
+  { num: 'IV', title: 'Real mentorship', desc: 'Premium members get a real human being in their corner every week. Not a bot, not a pre-recorded course. A mentor who has done it and is still doing it.' },
+  { num: 'V', title: 'Proof, not promises', desc: '$150K+ in certified payouts from real members. Every payout posted publicly. We do not ask you to trust us — we show you the results.' },
+  { num: 'VI', title: 'The flow state', desc: 'Flow Capitals is named for the state where performance becomes effortless. That is what we are building toward — not a winning trade, but a way of trading.' },
+]
+
+const VALUES = [
+  { title: 'Honesty', desc: 'We tell you what trading actually takes. No overnight success stories. No magic strategies. Just the truth about the work required.' },
+  { title: 'Data', desc: 'Every decision is backed by data. Your journal, your backtest, your live results. Never feelings, never hope.' },
+  { title: 'Patience', desc: 'The biggest edge in trading is time. We build slow and we build right. Rushing has cost everyone here — we do not let it cost you.' },
+  { title: 'Flow', desc: 'The end goal is effortless performance. When your process is so ingrained that execution becomes natural — that is the flow state.' },
+]
 
 export default function Discovery() {
   const [isMobile, setIsMobile] = useState(false)
+  const [openStep, setOpenStep] = useState<number | null>(null)
 
   useEffect(() => {
     const check = () => setIsMobile(window.innerWidth < 768)
@@ -70,17 +106,11 @@ export default function Discovery() {
               </div>
             </div>
 
-            <div>
-              {[
-                'Flow Capitals started with a question Mauro Steenhoudt kept asking himself: <strong>why is good trading education so hard to find?</strong> He dropped out of International Business at 20, researched every online business model, and chose trading. Numbers, data, markets. It matched who he is.',
-                'Over the next two years he invested more than <strong>$15,000 in trading education</strong>. Multiple mentors, multiple programs. He picked up risk management and journaling, but none of it gave him a foundation that fit his personality.',
-                'Then he found <strong>ICT</strong> and studied it like a university degree, until he had built a strategy entirely his own. He moved to live capital too soon and lost everything. He went back to work, saved, started over, and this time trusted the process. It worked: consistent payouts, funded accounts, a real track record.',
-                'From the very beginning, Mauro was not alone. <strong>Oliwier Kowal</strong> was there from day one, and together they founded Flow Capitals. Mauro came up with the idea; Oliwier helped build it into what it is today. Mauro now teaches quant trading for prop firms, Oliwier teaches the ICT approach.',
-                '<strong>Flow Capitals exists so nobody has to pay what we paid or lose what we lost to find what we found.</strong>',
-              ].map((text, i) => (
+            <ReadMore isMobile={isMobile} height={210}>
+              {STORY.map((text, i) => (
                 <p key={i} style={{ fontFamily: 'var(--font-playfair)', fontSize: '16px', color: '#3a3530', lineHeight: '1.9', marginBottom: '22px' }} dangerouslySetInnerHTML={{ __html: text }} />
               ))}
-            </div>
+            </ReadMore>
           </div>
         </div>
       </section>
@@ -94,25 +124,27 @@ export default function Discovery() {
           <h2 style={{ fontFamily: 'var(--font-playfair)', fontSize: isMobile ? '28px' : '40px', fontWeight: '700', color: '#1a1a1a', marginBottom: '0', letterSpacing: '-1px' }}>Every step that led here.</h2>
           <div style={{ width: '40px', height: '3px', background: '#2B5EA7', margin: '24px 0 48px' }} />
 
-          {[
-            { year: '2021', title: 'The decision', desc: 'Mauro dropped out of International Business, refused the corporate path and researched every online business model. Trading was the one that fit.', milestone: false },
-            { year: '2022', title: 'First investment', desc: 'Went back to work and saved. Invested the first $5,000+ into trading education. The strategy never clicked — but the foundation of risk management and journaling was laid.', milestone: false },
-            { year: '2023', title: '$15,000+ spent. Still searching.', desc: 'Total invested in mentors and programs passed $15,000. Found ICT on YouTube. Studied it with the intensity of a university degree. The missing piece was finally found.', milestone: false },
-            { year: '2023', title: 'The expensive lesson', desc: 'Built a personalised strategy and moved to live capital too soon. Lost everything. Back to working for a boss. Saved again. But this time, the blueprint existed.', milestone: false },
-            { year: '2024', title: 'Flow Capitals founded.', desc: 'Returned with patience and followed the blueprint exactly. Consistent payouts, multiple funded accounts, a verified track record. Mauro came up with the idea for Flow Capitals, and Oliwier Kowal was there from the very beginning as co-founder. Together they launched it to give every serious trader the path they had to build alone.', milestone: true },
-            { year: '2025', title: 'First members. First payouts.', desc: 'The first students joined the blueprint. Mauro and Oliwier began mentoring members side by side, each with his own approach: quant trading for prop firms (Mauro) and ICT (Oliwier).', milestone: false },
-            { year: '2026', title: 'The community grows.', desc: 'More members, more payouts, more proof — every payout posted on the Wall. The platform you are on right now is the result of every lesson learned since 2021.', milestone: true },
-          ].map((item, i, arr) => (
+          {TIMELINE.map((item, i, arr) => (
             <div key={i} style={{ display: 'flex', gap: isMobile ? '16px' : '28px' }}>
               {/* Dot + line: the line stretches to the next dot, however long the text is */}
               <div style={{ width: '20px', flexShrink: 0, display: 'flex', flexDirection: 'column' as const, alignItems: 'center', paddingTop: '3px' }}>
                 <div style={{ width: item.milestone ? '16px' : '12px', height: item.milestone ? '16px' : '12px', boxSizing: 'border-box' as const, borderRadius: '50%', background: item.milestone ? '#2B5EA7' : '#ffffff', border: '2px solid #2B5EA7', flexShrink: 0, boxShadow: item.milestone ? '0 0 0 4px rgba(43,94,167,0.1)' : 'none' }} />
                 {i < arr.length - 1 && <div style={{ width: '1px', flex: 1, minHeight: '24px', background: 'rgba(43,94,167,0.2)', marginTop: '6px' }} />}
               </div>
-              <div style={{ flex: 1, minWidth: 0, paddingBottom: i < arr.length - 1 ? (isMobile ? '32px' : '36px') : '0' }}>
+              <div style={{ flex: 1, minWidth: 0, paddingBottom: i < arr.length - 1 ? (isMobile ? '24px' : '36px') : '0' }}>
                 <div style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', color: item.milestone ? '#2B5EA7' : '#8a8070', letterSpacing: '0.1em', marginBottom: '4px', textTransform: 'uppercase' as const, fontWeight: item.milestone ? '700' : '400' }}>{item.year}{item.milestone ? ' — Milestone' : ''}</div>
-                <div style={{ fontFamily: 'var(--font-playfair)', fontSize: isMobile ? '15px' : '17px', fontWeight: '700', color: item.milestone ? '#2B5EA7' : '#1a1a1a', marginBottom: '6px' }}>{item.title}</div>
-                <div style={{ fontFamily: 'var(--font-playfair)', fontSize: isMobile ? '14px' : '15px', color: '#6a6060', lineHeight: '1.75' }}>{item.desc}</div>
+                {isMobile ? (
+                  <button onClick={() => setOpenStep(openStep === i ? null : i)} aria-expanded={openStep === i}
+                    style={{ width: '100%', background: 'none', border: 'none', padding: 0, textAlign: 'left' as const, cursor: 'pointer', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px' }}>
+                    <span style={{ fontFamily: 'var(--font-playfair)', fontSize: '16px', fontWeight: '700', color: item.milestone ? '#2B5EA7' : '#1a1a1a', lineHeight: 1.35 }}>{item.title}</span>
+                    <span style={{ fontFamily: 'var(--font-inter)', fontSize: '18px', lineHeight: 1, color: '#2B5EA7', transform: openStep === i ? 'rotate(45deg)' : 'none', transition: 'transform 0.25s', flexShrink: 0 }}>+</span>
+                  </button>
+                ) : (
+                  <div style={{ fontFamily: 'var(--font-playfair)', fontSize: '17px', fontWeight: '700', color: item.milestone ? '#2B5EA7' : '#1a1a1a', marginBottom: '6px' }}>{item.title}</div>
+                )}
+                {(!isMobile || openStep === i) && (
+                  <div style={{ fontFamily: 'var(--font-playfair)', fontSize: isMobile ? '14px' : '15px', color: '#6a6060', lineHeight: '1.75', marginTop: isMobile ? '8px' : 0 }}>{item.desc}</div>
+                )}
               </div>
             </div>
           ))}
@@ -141,7 +173,11 @@ export default function Discovery() {
                 </div>
                 <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', color: '#2B5EA7', letterSpacing: '0.14em', textTransform: 'uppercase' as const, marginBottom: '6px' }}>{member.role}</div>
                 <div style={{ fontFamily: 'var(--font-playfair)', fontSize: '22px', fontWeight: '700', color: '#1a1a1a', marginBottom: '16px', lineHeight: '1.2' }}>{member.name}</div>
-                <p style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', color: '#6a6060', lineHeight: '1.75', marginBottom: '20px' }}>{member.desc}</p>
+                <div style={{ marginBottom: '20px' }}>
+                  <ReadMore isMobile={isMobile} height={92} fade="#ffffff">
+                    <p style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', color: '#6a6060', lineHeight: '1.75', margin: 0 }}>{member.desc}</p>
+                  </ReadMore>
+                </div>
                 <div style={{ padding: '16px 20px', background: '#F5F2EC', borderLeft: '2px solid #2B5EA7' }}>
                   <p style={{ fontFamily: 'var(--font-playfair)', fontStyle: 'italic', fontSize: '13px', color: '#2B5EA7', lineHeight: '1.6', margin: 0 }}>&ldquo;{member.quote}&rdquo;</p>
                 </div>
@@ -162,15 +198,11 @@ export default function Discovery() {
           </h2>
           <div style={{ width: '40px', height: '3px', background: '#2B5EA7', margin: '24px 0 40px' }} />
 
-          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3,1fr)', gap: '2px', background: 'rgba(26,26,26,0.06)' }}>
-            {[
-              { num: 'I', title: 'Real methodology', desc: 'Built from years of live trading, not from a course someone else sold. Every concept is battle-tested in real markets with real money.' },
-              { num: 'II', title: 'Psychology first', desc: 'The strategy is 30% of the game. Psychology is 70%. We spend as much time on the mind as on the chart — because that is where trading is won or lost.' },
-              { num: 'III', title: 'Journal-driven', desc: 'Every member tracks every trade. Performance is measured by data, not feelings. This is how you find your edge and keep it.' },
-              { num: 'IV', title: 'Real mentorship', desc: 'Premium members get a real human being in their corner every week. Not a bot, not a pre-recorded course. A mentor who has done it and is still doing it.' },
-              { num: 'V', title: 'Proof, not promises', desc: '$150K+ in certified payouts from real members. Every payout posted publicly. We do not ask you to trust us — we show you the results.' },
-              { num: 'VI', title: 'The flow state', desc: 'Flow Capitals is named for the state where performance becomes effortless. That is what we are building toward — not a winning trade, but a way of trading.' },
-            ].map((item) => (
+          {isMobile ? (
+            <TapList items={WHAT_WE_ARE.map(item => ({ key: item.num, kicker: item.num, title: item.title, body: item.desc }))} />
+          ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: '2px', background: 'rgba(26,26,26,0.06)' }}>
+            {WHAT_WE_ARE.map((item) => (
               <div key={item.title}
                 style={{ padding: isMobile ? '28px 24px' : '44px 36px', background: '#F5F2EC', position: 'relative', overflow: 'hidden', cursor: 'default', transition: 'background 0.25s' }}
                 onMouseEnter={e => {
@@ -203,6 +235,7 @@ export default function Discovery() {
               </div>
             ))}
           </div>
+          )}
         </div>
       </section>
 
@@ -214,19 +247,20 @@ export default function Discovery() {
           </div>
           <h2 style={{ fontFamily: 'var(--font-playfair)', fontSize: isMobile ? '28px' : '44px', fontWeight: '700', color: '#ffffff', marginBottom: '0', letterSpacing: '-1px' }}>What Flow Capitals stands for.</h2>
           <div style={{ width: '40px', height: '3px', background: '#2B5EA7', margin: '24px auto 48px' }} />
-          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(4,1fr)', gap: isMobile ? '10px' : '24px', textAlign: 'left' as const }}>
-            {[
-              { title: 'Honesty', desc: 'We tell you what trading actually takes. No overnight success stories. No magic strategies. Just the truth about the work required.' },
-              { title: 'Data', desc: 'Every decision is backed by data. Your journal, your backtest, your live results. Never feelings, never hope.' },
-              { title: 'Patience', desc: 'The biggest edge in trading is time. We build slow and we build right. Rushing has cost everyone here — we do not let it cost you.' },
-              { title: 'Flow', desc: 'The end goal is effortless performance. When your process is so ingrained that execution becomes natural — that is the flow state.' },
-            ].map(item => (
+          {isMobile ? (
+            <div style={{ textAlign: 'left' as const }}>
+              <TapList dark items={VALUES.map(item => ({ key: item.title, title: item.title, body: item.desc }))} />
+            </div>
+          ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: '24px', textAlign: 'left' as const }}>
+            {VALUES.map(item => (
               <div key={item.title} style={{ padding: isMobile ? '20px 16px' : '28px 24px', background: 'rgba(255,255,255,0.04)', border: '0.5px solid rgba(255,255,255,0.08)' }}>
                 <div style={{ fontFamily: 'var(--font-playfair)', fontSize: isMobile ? '16px' : '18px', fontWeight: '700', color: '#ffffff', marginBottom: '10px' }}>{item.title}</div>
                 <div style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', color: 'rgba(255,255,255,0.5)', lineHeight: '1.7' }}>{item.desc}</div>
               </div>
             ))}
           </div>
+          )}
         </div>
       </section>
 

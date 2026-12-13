@@ -83,6 +83,9 @@ export default function Contact() {
               </a>
             </div>
 
+            {/* Desktop only: on mobile the form follows the intro straight away */}
+            {!isMobile && (
+              <>
             <div style={{ padding: '20px 24px', background: '#ffffff', borderLeft: '3px solid #2B5EA7', marginBottom: '28px' }}>
               <p style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', color: '#6a6060', lineHeight: '1.7', margin: 0 }}>
                 We typically respond within <strong style={{ color: '#1a1a1a' }}>24 hours</strong>. For urgent questions about Premium membership, mention it in your subject and we will prioritise your message.
@@ -103,6 +106,8 @@ export default function Contact() {
                 </div>
               ))}
             </div>
+              </>
+            )}
           </div>
 
           {/* Right — form */}

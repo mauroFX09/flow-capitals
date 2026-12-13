@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import Nav from '@/components/Nav'
 import Footer from '@/components/Footer'
+import { TapList, ReadMore } from '@/components/MobileTap'
 
 // Real time zones, so summer/winter time is always right
 const CLOCKS = [
@@ -218,6 +219,13 @@ function BrandVisual({ id }: { id: string }) {
   )
 }
 
+// What's inside a membership (home page)
+const INSIDE = [
+  { num: '01', label: 'LIVE', items: [['Weekly', 'live trading sessions'], ['Analysis', 'with your mentors'], ['Market prep', 'call before the trading week']] },
+  { num: '02', label: 'MENTORSHIP', items: [['Discipline', 'and mindset coaching'], ['Feedback', 'on every trade you log'], ['Decisions', 'made under real pressure']] },
+  { num: '03', label: 'COMMUNITY', items: [['Active', 'traders community'], ['Focus', 'on personal growth'], ['Network', 'that pushes you forward']] },
+]
+
 export default function Home() {
   const [times, setTimes] = useState(CLOCKS.map(() => ''))
   const [isMobile, setIsMobile] = useState(false)
@@ -311,6 +319,7 @@ export default function Home() {
             <h2 style={{ fontFamily: 'var(--font-playfair)', fontSize: isMobile ? '32px' : '44px', fontWeight: '700', color: '#0d1929', lineHeight: 1.1, marginBottom: '24px' }}>
               What <span style={{ color: '#2B5EA7' }}>Flow Capitals</span> does.
             </h2>
+            <ReadMore isMobile={isMobile} height={140} fade={bg}>
             <p style={{ fontFamily: 'var(--font-inter)', fontSize: '15px', color: '#3a3a3a', lineHeight: '1.8', marginBottom: '16px' }}>
               Flow Capitals is founded by <strong>two traders who spent years failing, studying and refining</strong> until a repeatable system emerged. Mauro came up with the idea; Oliwier was there from the very beginning as co-founder. Mauro teaches <strong>quant trading for prop firms</strong>, Oliwier teaches <strong>ICT</strong>. Both approaches are yours.
             </p>
@@ -320,6 +329,7 @@ export default function Home() {
             <p style={{ fontFamily: 'var(--font-inter)', fontSize: '15px', color: '#6a6a7a', lineHeight: '1.8', marginBottom: '28px' }}>
               <strong style={{ color: '#0d1929' }}>Behaviour, discipline</strong> and <strong style={{ color: '#0d1929' }}>mental sharpness</strong> are not extras. They are the foundation.
             </p>
+            </ReadMore>
             <div style={{ borderLeft: '3px solid #2B5EA7', paddingLeft: '20px' }}>
               <p style={{ fontFamily: 'var(--font-playfair)', fontStyle: 'italic', fontSize: '16px', fontWeight: '600', color: '#0d1929', lineHeight: '1.7', margin: 0 }}>
                 &ldquo;The blueprint we wish existed when we started. Now it is yours.&rdquo;
@@ -341,12 +351,25 @@ export default function Home() {
             <div style={{ width: '32px', height: '2px', background: '#2B5EA7' }} />
             <span style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', color: '#6a6a7a', fontStyle: 'italic' }}>Everything you need. Nothing you don&rsquo;t.</span>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, 1fr)', gap: isMobile ? '40px' : '48px', marginBottom: '48px' }}>
-            {[
-              { num: '01', label: 'LIVE', items: [['Weekly', 'live trading sessions'], ['Analysis', 'with your mentors'], ['Market prep', 'call before the trading week']] },
-              { num: '02', label: 'MENTORSHIP', items: [['Discipline', 'and mindset coaching'], ['Feedback', 'on every trade you log'], ['Decisions', 'made under real pressure']] },
-              { num: '03', label: 'COMMUNITY', items: [['Active', 'traders community'], ['Focus', 'on personal growth'], ['Network', 'that pushes you forward']] },
-            ].map(col => (
+          {isMobile ? (
+            <div style={{ marginBottom: '32px' }}>
+              <TapList items={INSIDE.map(col => ({
+                key: col.num, kicker: col.num, title: col.label.charAt(0) + col.label.slice(1).toLowerCase(),
+                sub: col.items.map(([bold]) => bold).join(' · '),
+                body: (
+                  <div style={{ display: 'flex', flexDirection: 'column' as const, gap: '10px' }}>
+                    {col.items.map(([bold, rest]) => (
+                      <div key={`${bold}-${rest}`} style={{ borderLeft: '2px solid #2B5EA7', paddingLeft: '12px' }}>
+                        <span style={{ fontWeight: 700, color: '#2B5EA7' }}>{bold}</span> {rest}
+                      </div>
+                    ))}
+                  </div>
+                ),
+              }))} />
+            </div>
+          ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '48px', marginBottom: '48px' }}>
+            {INSIDE.map(col => (
               <div key={col.num}>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: '10px', marginBottom: '24px' }}>
                   <span style={{ fontFamily: 'var(--font-playfair)', fontSize: '40px', fontWeight: '700', color: '#2B5EA7', lineHeight: 1 }}>{col.num}</span>
@@ -363,6 +386,7 @@ export default function Home() {
               </div>
             ))}
           </div>
+          )}
           <p style={{ fontFamily: 'var(--font-playfair)', fontStyle: 'italic', fontSize: isMobile ? '15px' : '17px', color: '#0d1929' }}>
             Learning to think and act like a <span style={{ color: '#2B5EA7', fontWeight: '700' }}>professional trader.</span>
           </p>
@@ -391,7 +415,7 @@ export default function Home() {
               ))}
             </div>
           </div>
-          <div style={{ background: '#ffffff', borderRadius: '20px', overflow: 'hidden', boxShadow: '0 4px 40px rgba(43,94,167,0.1)' }}>
+          {!isMobile && <div style={{ background: '#ffffff', borderRadius: '20px', overflow: 'hidden', boxShadow: '0 4px 40px rgba(43,94,167,0.1)' }}>
             <div style={{ background: '#0d1929', height: isMobile ? '160px' : '220px', position: 'relative', overflow: 'hidden' }}>
               <BrandVisual id="bv-proof" />
               <div style={{ position: 'absolute', bottom: '16px', left: '16px', background: 'rgba(43,94,167,0.9)', borderRadius: '8px', padding: '6px 12px' }}>
@@ -406,7 +430,7 @@ export default function Home() {
                 </div>
               ))}
             </div>
-          </div>
+          </div>}
         </div>
       </section>
 

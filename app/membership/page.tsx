@@ -2,6 +2,21 @@
 import { useEffect, useState } from 'react'
 import Nav from '@/components/Nav'
 import Footer from '@/components/Footer'
+import { TapList } from '@/components/MobileTap'
+
+const INCLUDED = [
+  { num: '01', title: 'Platform Access', desc: 'Your own personal trading dashboard. Log trades, track your edge, and analyse your behaviour over time — all in one place.' },
+  { num: '02', title: 'Video Course Library', desc: 'A complete course that is always growing. New content added as the market evolves. You never stop learning.' },
+  { num: '03', title: 'High-End Trade Journal', desc: 'Not just a spreadsheet. A professional journal with the tools serious traders use to build a real track record.' },
+  { num: '04', title: 'Discord Community', desc: 'A private network of driven traders. The people around you shape your results more than any strategy.' },
+  { num: '05', title: 'Mentor Guidance', desc: 'Ask your questions and get direct answers from the mentors. Real feedback. Real accountability. No generic replies.' },
+]
+
+const GOALS = [
+  { label: 'Consistent profitability', desc: 'Not one good month. A repeatable edge you can prove across hundreds of trades.' },
+  { label: 'The right mindset', desc: 'Understanding how psychology drives every decision you make — and how to control it.' },
+  { label: 'An environment to perform', desc: 'Structure, accountability, and the right people around you to bring out your best.' },
+]
 
 export default function Membership() {
   const [isMobile, setIsMobile] = useState(false)
@@ -52,13 +67,11 @@ export default function Membership() {
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '2px' }}>
-            {[
-              { num: '01', title: 'Platform Access', desc: 'Your own personal trading dashboard. Log trades, track your edge, and analyse your behaviour over time — all in one place.' },
-              { num: '02', title: 'Video Course Library', desc: 'A complete course that is always growing. New content added as the market evolves. You never stop learning.' },
-              { num: '03', title: 'High-End Trade Journal', desc: 'Not just a spreadsheet. A professional journal with the tools serious traders use to build a real track record.' },
-              { num: '04', title: 'Discord Community', desc: 'A private network of driven traders. The people around you shape your results more than any strategy.' },
-              { num: '05', title: 'Mentor Guidance', desc: 'Ask your questions and get direct answers from the mentors. Real feedback. Real accountability. No generic replies.' },
-            ].map((item, i) => (
+            {isMobile ? (
+              <div style={{ background: '#ffffff', padding: '4px 24px' }}>
+                <TapList items={INCLUDED.map(item => ({ key: item.num, kicker: item.num, title: item.title, body: item.desc }))} />
+              </div>
+            ) : INCLUDED.map((item, i) => (
               <div key={i} style={{ background: '#ffffff', padding: isMobile ? '28px 24px' : '36px 40px' }}>
                 <div style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', color: '#2B5EA7', letterSpacing: '0.08em', marginBottom: '12px' }}>{item.num}</div>
                 <div style={{ fontSize: isMobile ? '20px' : '22px', fontWeight: '700', color: '#1a1a1a', letterSpacing: '-0.5px', marginBottom: '10px' }}>{item.title}</div>
@@ -96,18 +109,18 @@ export default function Membership() {
                 Anyone can learn how to read a chart. We are here to build something harder — the discipline, the mindset, and the environment where your best trading can actually emerge.
               </p>
             </div>
+            {isMobile ? (
+              <TapList dark items={GOALS.map(item => ({ key: item.label, title: item.label, body: item.desc }))} />
+            ) : (
             <div style={{ display: 'flex', flexDirection: 'column' as const, gap: '2px' }}>
-              {[
-                { label: 'Consistent profitability', desc: 'Not one good month. A repeatable edge you can prove across hundreds of trades.' },
-                { label: 'The right mindset', desc: 'Understanding how psychology drives every decision you make — and how to control it.' },
-                { label: 'An environment to perform', desc: 'Structure, accountability, and the right people around you to bring out your best.' },
-              ].map((item, i) => (
+              {GOALS.map((item, i) => (
                 <div key={i} style={{ background: 'rgba(255,255,255,0.04)', padding: '28px 32px', borderLeft: '2px solid #2B5EA7' }}>
                   <div style={{ fontSize: '18px', fontWeight: '700', color: '#ffffff', letterSpacing: '-0.5px', marginBottom: '8px' }}>{item.label}</div>
                   <p style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', color: 'rgba(255,255,255,0.4)', lineHeight: '1.7', margin: 0, fontStyle: 'italic' }}>{item.desc}</p>
                 </div>
               ))}
             </div>
+            )}
           </div>
         </div>
       </div>
