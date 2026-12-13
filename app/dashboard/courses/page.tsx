@@ -212,7 +212,7 @@ export default function Courses() {
           style={{ boxSizing: 'border-box', width: '100%', minWidth: 0, padding: isMobile ? '16px' : '22px 26px', display: 'flex', alignItems: 'center', gap: isMobile ? '14px' : '20px', cursor: isEmpty ? 'default' : 'pointer' }}
         >
           <div style={{ width: isMobile ? '38px' : '46px', height: isMobile ? '38px' : '46px', borderRadius: '12px', background: complete ? 'rgba(34,197,94,0.12)' : accentSoft, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            <span style={{ fontFamily: 'var(--font-playfair)', fontSize: isMobile ? '14px' : '17px', fontWeight: 700, color: complete ? GREEN : accent }}>{complete ? '✓' : pad2(index + 1)}</span>
+            <span className="fc-num" style={{ fontFamily: 'var(--font-inter)', fontSize: isMobile ? '14px' : '17px', fontWeight: 700, color: complete ? GREEN : accent }}>{complete ? '✓' : pad2(index + 1)}</span>
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontFamily: 'var(--font-playfair)', fontSize: isMobile ? '15px' : '18px', fontWeight: 700, color: textPrimary, marginBottom: '4px' }}>{course.title}</div>
@@ -292,7 +292,7 @@ export default function Courses() {
           <div style={{ ...card, padding: '16px 20px', width: isMobile ? '100%' : '300px', flexShrink: 0, boxSizing: 'border-box' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '8px' }}>
               <span style={label}>Your progress</span>
-              <span style={{ fontFamily: 'var(--font-playfair)', fontSize: '20px', fontWeight: 700, color: textPrimary }}>{overall.pct}%</span>
+              <span className="fc-num" style={{ fontFamily: 'var(--font-inter)', fontSize: '20px', fontWeight: 700, color: textPrimary }}>{overall.pct}%</span>
             </div>
             <ProgressBar pct={overall.pct} color={accent} track={barTrack} height={5} />
             <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted, marginTop: '8px' }}>

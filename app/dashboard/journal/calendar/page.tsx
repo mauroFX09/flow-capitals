@@ -144,7 +144,7 @@ export default function CalendarPage() {
             ].map(stat => (
               <div key={stat.label} style={{ background: cardBg, border: `0.5px solid ${cardBorder}`, borderRadius: '10px', padding: '8px 14px', boxShadow: cardShadow }}>
                 <div style={{ fontFamily: 'var(--font-inter)', fontSize: '8px', letterSpacing: '0.1em', textTransform: 'uppercase' as const, color: textMuted, marginBottom: '2px' }}>{stat.label}</div>
-                <div style={{ fontFamily: 'var(--font-playfair)', fontSize: '15px', fontWeight: '700', color: stat.color }}>
+                <div className="fc-num" style={{ fontFamily: 'var(--font-inter)', fontSize: '15px', fontWeight: '700', color: stat.color }}>
                   {stat.masked ? <span style={mask}>{stat.value}</span> : stat.value}
                 </div>
               </div>

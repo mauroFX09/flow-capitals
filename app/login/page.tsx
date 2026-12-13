@@ -77,7 +77,7 @@ export default function Login() {
           <div style={{ display: 'flex', gap: '40px', position: 'relative' }}>
             {[{ value: '7', label: 'Stage Roadmap' }, { value: '$200K', label: 'Max Funded Capital' }, { value: '3+', label: 'Years of Research' }].map(stat => (
               <div key={stat.label}>
-                <div style={{ fontFamily: 'var(--font-playfair)', fontSize: '22px', fontWeight: '700', color: '#ffffff', marginBottom: '2px' }}>{stat.value}</div>
+                <div className="fc-num" style={{ fontFamily: 'var(--font-inter)', fontSize: '22px', fontWeight: '700', color: '#ffffff', marginBottom: '2px' }}>{stat.value}</div>
                 <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: 'rgba(255,255,255,0.35)', letterSpacing: '0.08em', textTransform: 'uppercase' as const }}>{stat.label}</div>
               </div>
             ))}

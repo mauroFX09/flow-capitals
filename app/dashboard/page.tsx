@@ -64,7 +64,7 @@ function CircleGauge({ value, max, color, label, dark }: { value: number; max: n
         <circle cx={size/2} cy={size/2} r={radius} fill="none" stroke={color} strokeWidth={strokeWidth} strokeDasharray={`${fill} ${circumference}`} strokeLinecap="round" />
       </svg>
       <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <span style={{ fontFamily: 'var(--font-playfair)', fontSize: '12px', fontWeight: '700', color }}>{label}</span>
+        <span className="fc-num" style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', fontWeight: '700', color }}>{label}</span>
       </div>
     </div>
   )
@@ -86,7 +86,7 @@ function WinRateCircle({ winRate, beRate, dark }: { winRate: number; beRate: num
         {lossRate > 0 && <circle cx={size/2} cy={size/2} r={radius} fill="none" stroke="#dc3232" strokeWidth={strokeWidth} strokeDasharray={`${lossDash} ${circumference - lossDash}`} strokeDashoffset={-(winDash + beDash)} strokeLinecap="round" />}
       </svg>
       <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <span style={{ fontFamily: 'var(--font-playfair)', fontSize: '13px', fontWeight: '700', color: dark ? '#e0ecf8' : '#1a1a1a' }}>{winRate}%</span>
+        <span className="fc-num" style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', fontWeight: '700', color: dark ? '#e0ecf8' : '#1a1a1a' }}>{winRate}%</span>
       </div>
     </div>
   )
@@ -199,15 +199,15 @@ export default function DashboardHome() {
           </h1>
         </div>
 
-        <div style={{ ...card, background: isRest ? cardBg : sc.bg, border: `0.5px solid ${isRest ? cardBorder : sc.border}`, marginBottom: '12px', opacity: isRest ? (showNext ? 0.9 : 0.7) : 1 }}>
+        <div style={{ ...card, background: isRest ? cardBg : sc.bg, border: `0.5px solid ${isRest ? cardBorder : sc.border}`, marginBottom: '12px', opacity: 1 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div style={{ flex: 1 }}>
               <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', letterSpacing: '0.12em', textTransform: 'uppercase' as const, color: sc.label, marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                 {!isRest && <div style={{ width: '6px', height: '6px', borderRadius: '50%', background: sc.label, animation: 'sessionPulse 2s ease-in-out infinite' }} />}
                 {showNext ? 'Next call' : isRest ? 'Today' : 'Live today'}
               </div>
-              <div style={{ fontSize: '16px', fontWeight: '700', color: isRest && !showNext ? textMuted : textPrimary, marginBottom: '3px' }}>{cardTitle}</div>
-              {cardTime && <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', fontWeight: 600, color: showNext ? accent : sc.label, marginBottom: '3px' }}>{cardTime}</div>}
+              <div style={{ fontSize: '16px', fontWeight: '700', color: textPrimary, marginBottom: '3px' }}>{cardTitle}</div>
+              {cardTime && <div className="fc-num" style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', fontWeight: 600, color: showNext ? accent : sc.label, marginBottom: '3px' }}>{cardTime}</div>}
               {cardHost && <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', fontWeight: 600, color: textPrimary, marginBottom: '3px' }}>with {cardHost}</div>}
               <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted, lineHeight: '1.5' }}>{cardDetail || (isRest && !showNext ? 'Recovery and reflection' : '')}</div>
             </div>
@@ -223,11 +223,11 @@ export default function DashboardHome() {
         <div style={{ ...card, marginBottom: '12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div>
             <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', letterSpacing: '0.12em', textTransform: 'uppercase' as const, color: textMuted, marginBottom: '6px' }}>Net P&L · All time</div>
-            <div style={{ fontSize: '40px', fontWeight: '700', color: stats.pnl >= 0 ? '#22c55e' : '#dc3232', lineHeight: 1 }}>
+            <div className="fc-num" style={{ fontFamily: 'var(--font-inter)', fontVariantNumeric: 'lining-nums tabular-nums', letterSpacing: '-0.02em', fontSize: '40px', fontWeight: '700', color: stats.pnl >= 0 ? '#22c55e' : '#dc3232', lineHeight: 1 }}>
               <span style={mask}>{usd(stats.pnl, { sign: true })}</span>
             </div>
           </div>
-          <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted, background: dark ? 'rgba(255,255,255,0.05)' : 'rgba(26,26,26,0.04)', padding: '6px 12px', borderRadius: '20px' }}>
+          <div className="fc-num" style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted, background: dark ? 'rgba(255,255,255,0.05)' : 'rgba(26,26,26,0.04)', padding: '6px 12px', borderRadius: '20px' }}>
             {stats.total} trades
           </div>
         </div>
@@ -249,8 +249,8 @@ export default function DashboardHome() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <CircleGauge value={stats.profitFactor} max={3} color={pfColor} label={stats.profitFactor === 0 ? '—' : stats.profitFactor >= 999 ? '∞' : stats.profitFactor.toFixed(2)} dark={dark} />
               <div style={{ display: 'flex', flexDirection: 'column' as const, gap: '3px' }}>
-                <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', color: '#22c55e' }}><span style={mask}>+{usd(stats.grossProfit)}</span></div>
-                <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', color: '#dc3232' }}><span style={mask}>-{usd(Math.abs(stats.grossLoss))}</span></div>
+                <div className="fc-num" style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', color: '#22c55e' }}><span style={mask}>+{usd(stats.grossProfit)}</span></div>
+                <div className="fc-num" style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', color: '#dc3232' }}><span style={mask}>-{usd(Math.abs(stats.grossLoss))}</span></div>
                 <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', color: textMuted }}>{stats.profitFactor >= 2 ? 'Excellent' : stats.profitFactor >= 1.5 ? 'Good' : stats.profitFactor >= 1 ? 'Profitable' : stats.profitFactor === 0 ? 'No data' : 'Needs work'}</div>
               </div>
             </div>
@@ -274,8 +274,8 @@ export default function DashboardHome() {
               return (
                 <div key={label} style={{ background: bgColor, border: `0.5px solid ${isToday ? accent : borderColor}`, borderRadius: '8px', padding: '8px 4px', textAlign: 'center' as const, boxShadow: isToday ? `0 0 0 1px ${accent}` : 'none' }}>
                   <div style={{ fontFamily: 'var(--font-inter)', fontSize: '8px', color: isToday ? accent : textMuted, marginBottom: '2px', fontWeight: isToday ? '700' : '400' }}>{label}</div>
-                  <div style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', color: textMuted, marginBottom: '3px' }}>{date}</div>
-                  {hasTrades && <div style={{ fontFamily: 'var(--font-inter)', fontSize: '8px', fontWeight: '700', color: pnlColor }}><span style={mask}>{usd(dayPnl, { sign: true, compact: true })}</span></div>}
+                  <div className="fc-num" style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', color: textMuted, marginBottom: '3px' }}>{date}</div>
+                  {hasTrades && <div className="fc-num" style={{ fontFamily: 'var(--font-inter)', fontSize: '8px', fontWeight: '700', color: pnlColor }}><span style={mask}>{usd(dayPnl, { sign: true })}</span></div>}
                 </div>
               )
             })}
@@ -321,7 +321,7 @@ export default function DashboardHome() {
           <h1 style={{ fontFamily: 'var(--font-playfair)', fontSize: '40px', fontWeight: '700', color: textPrimary, letterSpacing: '-1.5px', lineHeight: 1, marginBottom: '6px' }}>
             Welcome back{firstName ? `, ${firstName}` : ''}.
           </h1>
-          <p style={{ fontStyle: 'italic', fontSize: '14px', color: textMuted }}>{dateStr}</p>
+          <p className="fc-num" style={{ fontSize: '14px', color: textMuted }}>{dateStr}</p>
         </div>
 
         {/* ── Market Clocks ── */}
@@ -334,7 +334,7 @@ export default function DashboardHome() {
                   <div style={{ width: '5px', height: '5px', borderRadius: '50%', background: open ? '#22c55e' : dark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.15)', flexShrink: 0 }} />
                   <div style={{ fontFamily: 'var(--font-inter)', fontSize: '8px', color: textMuted, letterSpacing: '0.08em', textTransform: 'uppercase' as const, whiteSpace: 'nowrap' as const }}>{c.city}</div>
                 </div>
-                <div style={{ fontFamily: 'var(--font-inter)', fontSize: '15px', fontWeight: 700, color: textPrimary, letterSpacing: '-0.03em', lineHeight: 1 }}>{times[i]}</div>
+                <div className="fc-num" style={{ fontFamily: 'var(--font-inter)', fontSize: '15px', fontWeight: 700, color: textPrimary, letterSpacing: '-0.03em', lineHeight: 1 }}>{times[i]}</div>
                 <div style={{ fontFamily: 'var(--font-inter)', fontSize: '8px', color: open ? '#22c55e' : textMuted, marginTop: '4px', fontWeight: open ? 600 : 400, letterSpacing: '0.04em' }}>{getZoneLabel(c)}</div>
               </div>
             )
@@ -346,9 +346,9 @@ export default function DashboardHome() {
         <div style={{ ...card }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
             <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', letterSpacing: '0.12em', textTransform: 'uppercase' as const, color: textMuted }}>Net P&L</div>
-            <div style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', color: textMuted, background: dark ? 'rgba(255,255,255,0.05)' : 'rgba(26,26,26,0.04)', padding: '2px 8px', borderRadius: '10px' }}>{stats.total} trades</div>
+            <div className="fc-num" style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', color: textMuted, background: dark ? 'rgba(255,255,255,0.05)' : 'rgba(26,26,26,0.04)', padding: '2px 8px', borderRadius: '10px' }}>{stats.total} trades</div>
           </div>
-          <div style={{ fontSize: '36px', fontWeight: '700', color: stats.pnl >= 0 ? '#22c55e' : '#dc3232', lineHeight: 1, marginBottom: '3px' }}>
+          <div className="fc-num" style={{ fontFamily: 'var(--font-inter)', fontVariantNumeric: 'lining-nums tabular-nums', letterSpacing: '-0.02em', fontSize: '36px', fontWeight: '700', color: stats.pnl >= 0 ? '#22c55e' : '#dc3232', lineHeight: 1, marginBottom: '10px' }}>
             <span style={mask}>{usd(stats.pnl, { sign: true })}</span>
           </div>
           <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted }}>All time</div>
@@ -358,8 +358,8 @@ export default function DashboardHome() {
           <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
             <CircleGauge value={stats.profitFactor} max={3} color={pfColor} label={stats.profitFactor === 0 ? '—' : stats.profitFactor >= 999 ? '∞' : stats.profitFactor.toFixed(2)} dark={dark} />
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <div style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', color: '#22c55e' }}><span style={mask}>+{usd(stats.grossProfit)}</span></div>
-              <div style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', color: '#dc3232' }}><span style={mask}>-{usd(Math.abs(stats.grossLoss))}</span></div>
+              <div className="fc-num" style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', color: '#22c55e' }}><span style={mask}>+{usd(stats.grossProfit)}</span></div>
+              <div className="fc-num" style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', color: '#dc3232' }}><span style={mask}>-{usd(Math.abs(stats.grossLoss))}</span></div>
               <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', color: textMuted }}>{stats.profitFactor >= 2 ? 'Excellent' : stats.profitFactor >= 1.5 ? 'Good' : stats.profitFactor >= 1 ? 'Profitable' : stats.profitFactor === 0 ? 'No data' : 'Needs work'}</div>
             </div>
           </div>
@@ -375,14 +375,14 @@ export default function DashboardHome() {
             </div>
           </div>
         </div>
-        <div style={{ ...card, background: isRest ? (dark ? 'rgba(255,255,255,0.02)' : 'rgba(26,26,26,0.02)') : sc.bg, border: `0.5px solid ${isRest ? (dark ? 'rgba(255,255,255,0.04)' : 'rgba(26,26,26,0.06)') : sc.border}`, opacity: isRest ? (showNext ? 0.9 : 0.6) : 1, display: 'flex', flexDirection: 'column' as const, justifyContent: 'space-between' }}>
+        <div style={{ ...card, background: isRest ? (dark ? 'rgba(255,255,255,0.02)' : 'rgba(26,26,26,0.02)') : sc.bg, border: `0.5px solid ${isRest ? (dark ? 'rgba(255,255,255,0.04)' : 'rgba(26,26,26,0.06)') : sc.border}`, opacity: 1, display: 'flex', flexDirection: 'column' as const, justifyContent: 'space-between' }}>
           <div>
             <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', letterSpacing: '0.12em', textTransform: 'uppercase' as const, color: sc.label, marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
               {!isRest && <div style={{ position: 'relative', width: '8px', height: '8px', flexShrink: 0 }}><div style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: sc.label, animation: 'sessionPulse 2s ease-in-out infinite' }} /><div style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: sc.label }} /></div>}
               {showNext ? 'Next call' : isRest ? '—' : 'Live today'}
             </div>
-            <div style={{ fontSize: '18px', fontWeight: '700', color: isRest && !showNext ? textMuted : textPrimary, marginBottom: '4px', lineHeight: 1.2 }}>{cardTitle}</div>
-            {cardTime && <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', fontWeight: 600, color: showNext ? accent : sc.label, marginBottom: '4px' }}>{cardTime}</div>}
+            <div style={{ fontSize: '18px', fontWeight: '700', color: textPrimary, marginBottom: '4px', lineHeight: 1.2 }}>{cardTitle}</div>
+            {cardTime && <div className="fc-num" style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', fontWeight: 600, color: showNext ? accent : sc.label, marginBottom: '4px' }}>{cardTime}</div>}
             {cardHost && <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', fontWeight: 600, color: textPrimary, marginBottom: '4px' }}>with {cardHost}</div>}
             <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted, lineHeight: '1.5' }}>{cardDetail || (isRest && !showNext ? 'Recovery, reflection, and preparation' : '')}</div>
           </div>
@@ -427,8 +427,8 @@ export default function DashboardHome() {
             return (
               <div key={label} style={{ background: bgColor, border: `0.5px solid ${isToday ? accent : borderColor}`, borderRadius: '8px', padding: '10px 8px', textAlign: 'center' as const, boxShadow: isToday ? `0 0 0 1px ${accent}` : 'none' }}>
                 <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', color: isToday ? accent : textMuted, marginBottom: '3px', fontWeight: isToday ? '700' : '400' }}>{label}</div>
-                <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted, marginBottom: '4px' }}>{date}</div>
-                {hasTrades && <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', fontWeight: '700', color: pnlColor }}><span style={mask}>{usd(dayPnl, { sign: true, compact: true })}</span></div>}
+                <div className="fc-num" style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted, marginBottom: '4px' }}>{date}</div>
+                {hasTrades && <div className="fc-num" style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', fontWeight: '700', color: pnlColor }}><span style={mask}>{usd(dayPnl, { sign: true })}</span></div>}
               </div>
             )
           })}

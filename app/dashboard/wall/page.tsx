@@ -24,7 +24,8 @@ function formatMoney(amount: number) {
   return `$${Math.round(amount).toLocaleString('en-US')}`
 }
 
-function postType(p: WallPost): PostType { return p.post_type === 'certificate' ? 'certificate' : 'payout' }
+// A post without a real dollar amount is a certificate, even if it was saved as a payout (older posts), so it never shows "+$0".
+function postType(p: WallPost): PostType { return p.post_type === 'certificate' || !(Number(p.amount) > 0) ? 'certificate' : 'payout' }
 
 // ── Line icons (replace emojis) ──
 function Icon({ name, size = 14, color = 'currentColor', style }: { name: 'globe' | 'lock' | 'camera' | 'trash' | 'close' | 'award' | 'loader' | 'layers'; size?: number; color?: string; style?: CSSProperties }) {
@@ -155,7 +156,7 @@ function PostForm({ form, setForm, screenshotUrl, setScreenshotUrl, uploading, s
           <div>
             <label style={label}>Payout amount ($)</label>
             <div style={{ display: 'flex', gap: '8px' }}>
-              <input type="number" step="any" min="0" placeholder="1250" value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} style={{ flex: 1, minWidth: 0, background: inputBg, border: `0.5px solid ${inputBorder}`, borderRadius: '10px', padding: '12px 14px', fontFamily: 'var(--font-playfair)', fontSize: '20px', color: parseFloat(form.amount) > 0 ? GREEN : textPrimary, outline: 'none', boxSizing: 'border-box' as const }} />
+              <input className="fc-num" type="number" step="any" min="0" placeholder="1250" value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} style={{ flex: 1, minWidth: 0, background: inputBg, border: `0.5px solid ${inputBorder}`, borderRadius: '10px', padding: '12px 14px', fontFamily: 'var(--font-inter)', fontSize: '20px', color: parseFloat(form.amount) > 0 ? GREEN : textPrimary, outline: 'none', boxSizing: 'border-box' as const }} />
             </div>
           </div>
         )}
@@ -396,7 +397,7 @@ export default function TradingWall() {
         <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr 1fr' : 'repeat(4, 1fr)', gap: isMobile ? '14px' : '0', position: 'relative' }}>
           {stats.map((stat, i) => (
             <div key={i} style={{ textAlign: 'center' as const }}>
-              <div style={{ fontFamily: 'var(--font-playfair)', fontSize: isMobile ? '20px' : '28px', fontWeight: '700', color: stat.color, lineHeight: 1.1, marginBottom: '4px' }}>{stat.value}</div>
+              <div className="fc-num" style={{ fontFamily: 'var(--font-inter)', fontSize: isMobile ? '20px' : '28px', fontWeight: '700', color: stat.color, lineHeight: 1.1, marginBottom: '4px' }}>{stat.value}</div>
               <div style={{ fontFamily: 'var(--font-inter)', fontSize: isMobile ? '9px' : '10px', color: 'rgba(255,255,255,0.45)', letterSpacing: '0.08em', textTransform: 'uppercase' as const }}>{stat.label}</div>
             </div>
           ))}
@@ -448,7 +449,7 @@ export default function TradingWall() {
                           <Icon name="award" size={isMobile ? 20 : 22} color={color} />Challenge passed
                         </div>
                       ) : (
-                        <div style={{ fontFamily: 'var(--font-playfair)', fontSize: isMobile ? '28px' : '34px', fontWeight: '700', color, lineHeight: 1, textShadow: dark ? '0 0 20px rgba(34,197,94,0.3)' : 'none' }}>
+                        <div className="fc-num" style={{ fontFamily: 'var(--font-inter)', fontSize: isMobile ? '28px' : '34px', fontWeight: '700', color, lineHeight: 1, textShadow: dark ? '0 0 20px rgba(34,197,94,0.3)' : 'none' }}>
                           +{formatMoney(post.amount)}
                         </div>
                       )}

@@ -86,7 +86,7 @@ function JournalMockup({ isMobile }: { isMobile: boolean }) {
               <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2,1fr)' : 'repeat(4,1fr)', gap: '8px', marginBottom: '10px' }}>
                 <div style={{ background: '#ffffff', borderRadius: '10px', padding: '12px 14px', boxShadow: '0 1px 4px rgba(0,0,0,0.05)' }}>
                   <div style={{ fontFamily: 'var(--font-inter)', fontSize: '7px', color: '#8a8070', letterSpacing: '0.1em', textTransform: 'uppercase' as const, marginBottom: '6px' }}>Total Net P&L</div>
-                  <div style={{ fontFamily: 'var(--font-playfair)', fontSize: isMobile ? '14px' : '17px', fontWeight: '700', color: '#22c55e', marginBottom: '2px' }}>+$2,856</div>
+                  <div className="fc-num" style={{ fontFamily: 'var(--font-inter)', fontSize: isMobile ? '14px' : '17px', fontWeight: '700', color: '#22c55e', marginBottom: '2px' }}>+$2,856</div>
                   <div style={{ fontFamily: 'var(--font-inter)', fontSize: '8px', color: '#8a8070' }}>4 trades</div>
                 </div>
                 <div style={{ background: '#ffffff', borderRadius: '10px', padding: '12px 14px', boxShadow: '0 1px 4px rgba(0,0,0,0.05)', display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -105,7 +105,7 @@ function JournalMockup({ isMobile }: { isMobile: boolean }) {
               <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '3fr 2fr', gap: '8px' }}>
                 <div style={{ background: '#ffffff', borderRadius: '10px', padding: '14px 16px', boxShadow: '0 1px 4px rgba(0,0,0,0.05)' }}>
                   <div style={{ fontFamily: 'var(--font-inter)', fontSize: '7px', color: '#8a8070', letterSpacing: '0.1em', textTransform: 'uppercase' as const, marginBottom: '2px' }}>Cumulative P&L</div>
-                  <div style={{ fontFamily: 'var(--font-playfair)', fontSize: '15px', fontWeight: '700', color: '#22c55e', marginBottom: '8px' }}>+$2,856</div>
+                  <div className="fc-num" style={{ fontFamily: 'var(--font-inter)', fontSize: '15px', fontWeight: '700', color: '#22c55e', marginBottom: '8px' }}>+$2,856</div>
                   <svg width="100%" height="64" viewBox="0 0 280 64" preserveAspectRatio="none"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#22c55e" stopOpacity="0.18"/><stop offset="100%" stopColor="#22c55e" stopOpacity="0"/></linearGradient></defs><path d="M0,58 C30,58 40,18 70,14 C100,10 115,28 145,22 C175,16 190,6 220,4 C250,2 265,8 280,6" fill="none" stroke="#22c55e" strokeWidth="1.8"/><path d="M0,58 C30,58 40,18 70,14 C100,10 115,28 145,22 C175,16 190,6 220,4 C250,2 265,8 280,6 L280,64 L0,64 Z" fill="url(#g)"/><text x="0" y="63" fontSize="7" fill="#8a8070" fontFamily="sans-serif">11 Jun</text><text x="115" y="63" fontSize="7" fill="#8a8070" fontFamily="sans-serif">17 Jun</text><text x="240" y="63" fontSize="7" fill="#8a8070" fontFamily="sans-serif">25 Jun</text></svg>
                 </div>
                 <div style={{ background: '#ffffff', borderRadius: '10px', padding: '14px 16px', boxShadow: '0 1px 4px rgba(0,0,0,0.05)' }}>
@@ -372,7 +372,7 @@ export default function Home() {
             {INSIDE.map(col => (
               <div key={col.num}>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: '10px', marginBottom: '24px' }}>
-                  <span style={{ fontFamily: 'var(--font-playfair)', fontSize: '40px', fontWeight: '700', color: '#2B5EA7', lineHeight: 1 }}>{col.num}</span>
+                  <span className="fc-num" style={{ fontFamily: 'var(--font-inter)', fontSize: '40px', fontWeight: '700', color: '#2B5EA7', lineHeight: 1 }}>{col.num}</span>
                   <span style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', letterSpacing: '0.14em', color: '#8a8a9a', textTransform: 'uppercase' as const }}>{col.label}</span>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column' as const, gap: '14px' }}>

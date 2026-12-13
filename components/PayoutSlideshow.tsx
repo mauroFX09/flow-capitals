@@ -78,7 +78,7 @@ export default function PayoutSlideshow({ title = 'Real payouts. Real traders.',
           <div style={{ padding: isMobile ? '24px' : '40px', display: 'flex', flexDirection: 'column' as const, justifyContent: 'space-between', gap: '28px' }}>
             <div key={p.id} style={{ animation: 'fcPayoutIn 0.6s ease' }}>
               <div style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', color: 'rgba(255,255,255,0.45)', letterSpacing: '0.16em', textTransform: 'uppercase' as const, marginBottom: '12px' }}>{p.amount ? 'Certified payout' : 'Certificate'}</div>
-              <div style={{ fontFamily: 'var(--font-playfair)', fontSize: isMobile ? '40px' : '56px', fontWeight: 700, color: '#7aaee8', lineHeight: 1, letterSpacing: '-1px', marginBottom: '16px' }}>{p.amount ? `+${usd(p.amount)}` : 'Certified'}</div>
+              <div className="fc-num" style={{ fontFamily: 'var(--font-inter)', fontSize: isMobile ? '40px' : '56px', fontWeight: 700, color: '#7aaee8', lineHeight: 1, letterSpacing: '-1px', marginBottom: '16px' }}>{p.amount ? `+${usd(p.amount)}` : 'Certified'}</div>
               <div style={{ fontFamily: 'var(--font-playfair)', fontSize: '20px', fontWeight: 700, color: '#ffffff' }}>{p.name}</div>
               <div style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', color: 'rgba(255,255,255,0.55)', marginTop: '4px' }}>{monthYear(p.date)}</div>
             </div>

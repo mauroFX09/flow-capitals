@@ -24,6 +24,16 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-inter), 'Inter', Arial, sans-serif;
+  /* Digits sit on the baseline at full height everywhere, also inside Playfair headings. */
+  font-variant-numeric: lining-nums;
+}
+
+/* ── Numbers (money, %, stats): clean Inter digits of equal width, so amounts line up ── */
+.fc-num {
+  font-family: var(--font-inter), 'Inter', Arial, sans-serif;
+  font-variant-numeric: lining-nums tabular-nums;
+  font-feature-settings: "lnum" 1, "tnum" 1;
+  letter-spacing: -0.02em;
 }
 
 @keyframes pulse {

@@ -486,7 +486,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <div style={{ marginTop: '20px', padding: '14px', background: dark ? 'rgba(43,94,167,0.08)' : 'rgba(43,94,167,0.04)', border: `0.5px solid ${dark ? 'rgba(43,94,167,0.25)' : 'rgba(43,94,167,0.15)'}`, borderRadius: '12px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
                   <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', fontWeight: '700', color: accent, letterSpacing: '0.12em', textTransform: 'uppercase' as const }}>Get Started</div>
-                  <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', color: muted }}>{doneCount}/{checklistItems.length}</div>
+                  <div className="fc-num" style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', color: muted }}>{doneCount}/{checklistItems.length}</div>
                 </div>
                 <div style={{ height: '3px', background: dark ? 'rgba(255,255,255,0.08)' : 'rgba(26,26,26,0.08)', borderRadius: '2px', marginBottom: '12px', overflow: 'hidden' }}>
                   <div style={{ height: '100%', background: accent, width: `${(doneCount / checklistItems.length) * 100}%`, borderRadius: '2px' }} />

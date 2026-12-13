@@ -612,7 +612,7 @@ export default function AdminPage() {
           ].map(s => (
             <div key={s.label} style={{ ...card, padding: '16px 18px' }}>
               <div style={{ ...headCell, marginBottom: '8px' }}>{s.label}</div>
-              <div style={{ fontFamily: 'var(--font-playfair)', fontSize: '28px', fontWeight: 700, color: s.color, lineHeight: 1 }}>{s.value}</div>
+              <div className="fc-num" style={{ fontFamily: 'var(--font-inter)', fontSize: '28px', fontWeight: 700, color: s.color, lineHeight: 1 }}>{s.value}</div>
               <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted, marginTop: '6px' }}>{s.sub}</div>
             </div>
           ))}
@@ -869,7 +869,7 @@ export default function AdminPage() {
             ) : visibleWall.length === 0 ? (
               <div style={emptyState}>No posts found</div>
             ) : visibleWall.map((post, idx) => {
-              const isCert = post.post_type === 'certificate'
+              const isCert = post.post_type === 'certificate' || !(Number(post.amount) > 0)
               return (
                 <div key={post.id} style={{ padding: '11px 22px', borderBottom: idx < visibleWall.length - 1 ? `0.5px solid ${tableBorder}` : 'none', display: 'grid', gridTemplateColumns: wallCols, gap: isMobile ? '8px' : '14px', alignItems: 'center' }}>
                   <div style={{ width: '64px', height: '42px', borderRadius: '6px', overflow: 'hidden', background: inputBg, opacity: post.is_public ? 1 : 0.5 }}>
@@ -886,7 +886,7 @@ export default function AdminPage() {
                     </div>
                   </div>
                   <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: textMuted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' as const }}>{post.caption || '—'}</div>
-                  <div style={{ fontFamily: 'var(--font-playfair)', fontSize: '15px', fontWeight: 700, color: isCert ? textMuted : GREEN }}>{isCert ? '—' : `+${usd(post.amount)}`}</div>
+                  <div className="fc-num" style={{ fontFamily: 'var(--font-inter)', fontSize: '15px', fontWeight: 700, color: isCert ? textMuted : GREEN }}>{isCert ? '—' : `+${usd(post.amount)}`}</div>
                   <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: textMuted }}>{formatDate(post.created_at)}</div>
                   <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' as const }}>
                     {isPending('wall', post.id) ? (

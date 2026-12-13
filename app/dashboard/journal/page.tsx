@@ -268,7 +268,7 @@ function ProfitFactorDisplay({ value, dark, textMuted }: { value: number; dark: 
   const disp = value === Infinity ? '∞' : value > 0 ? value.toFixed(2) : '—'
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-      <span style={{ fontSize: '32px', fontFamily: 'var(--font-playfair)', fontWeight: 700, color, lineHeight: 1 }}>{disp}</span>
+      <span className="fc-num" style={{ fontSize: '32px', fontFamily: 'var(--font-inter)', fontWeight: 700, color, lineHeight: 1 }}>{disp}</span>
       <span style={{ fontSize: '11px', fontFamily: 'var(--font-inter)', fontWeight: 600, color, background: `${color}18`, borderRadius: '20px', padding: '3px 10px', whiteSpace: 'nowrap' as const }}>{label}</span>
     </div>
   )
@@ -340,7 +340,7 @@ function WeeklyBarChart({ trades, dark, textMuted, tableBorder }: {
       </svg>
       {hoverDay !== null && (
         <div style={{ position: 'absolute', top: 0, left: `${(hoverDay / 7) * 100 + 7}%`, background: dark ? '#0d1e36' : '#fff', border: `1px solid ${tableBorder}`, borderRadius: '10px', padding: '10px 14px', fontSize: '11px', fontFamily: 'var(--font-inter)', zIndex: 10, whiteSpace: 'nowrap', boxShadow: '0 4px 16px rgba(0,0,0,0.2)', transform: hoverDay > 4 ? 'translateX(-110%)' : 'none' }}>
-          <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: '3px', color: byDay[hoverDay].pnl >= 0 ? '#22c55e' : RED }}>{usd(byDay[hoverDay].pnl, { sign: true, decimals: 2 })}</div>
+          <div className="fc-num" style={{ fontWeight: 800, fontSize: '15px', marginBottom: '3px', color: byDay[hoverDay].pnl >= 0 ? '#22c55e' : RED }}>{usd(byDay[hoverDay].pnl, { sign: true, decimals: 2 })}</div>
           <div style={{ color: dark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.45)', fontSize: '10px' }}>{byDay[hoverDay].count} trades · W{byDay[hoverDay].wins} L{byDay[hoverDay].losses}</div>
         </div>
       )}
@@ -591,7 +591,7 @@ export default function JournalDashboard() {
         <div style={{ gridColumn: '1 / -1' }}>
           <div style={{ background: card, borderRadius: '14px', padding: '16px', border: `1px solid ${tableBorder}` }}>
             <div style={{ fontSize: '10px', color: textMuted, fontFamily: 'var(--font-inter)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: '6px' }}>Net P&L</div>
-            <div style={{ fontSize: '32px', fontFamily: 'var(--font-playfair)', fontWeight: 700, color: pnlColor, marginBottom: '4px' }}>
+            <div className="fc-num" style={{ fontSize: '32px', fontFamily: 'var(--font-inter)', fontWeight: 700, color: pnlColor, marginBottom: '4px' }}>
               <span style={mask}>{usd(totalPnl, { sign: true, decimals: 2 })}</span>
             </div>
             <div style={{ fontSize: '11px', color: textMuted, fontFamily: 'var(--font-inter)' }}>{trades.length} trades</div>
@@ -599,7 +599,7 @@ export default function JournalDashboard() {
         </div>
         <div style={{ background: card, borderRadius: '14px', padding: '14px', border: `1px solid ${tableBorder}` }}>
           <div style={{ fontSize: '10px', color: textMuted, fontFamily: 'var(--font-inter)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: '6px' }}>Win Rate</div>
-          <div style={{ fontSize: '26px', fontFamily: 'var(--font-playfair)', fontWeight: 700, color: winRate >= 50 ? '#22c55e' : RED, marginBottom: '6px' }}>{winRate}%</div>
+          <div className="fc-num" style={{ fontSize: '26px', fontFamily: 'var(--font-inter)', fontWeight: 700, color: winRate >= 50 ? '#22c55e' : RED, marginBottom: '6px' }}>{winRate}%</div>
           <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' as const }}>
             {[{ c: '#22c55e', l: `W ${wins.length}` }, { c: RED, l: `L ${losses.length}` }, { c: textMuted, l: `BE ${be.length}` }].map(b => (
               <span key={b.l} style={{ fontSize: '9px', fontFamily: 'var(--font-inter)', color: b.c, background: dark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)', borderRadius: '5px', padding: '2px 6px' }}>{b.l}</span>
@@ -614,10 +614,10 @@ export default function JournalDashboard() {
       <div style={{ background: card, borderRadius: '14px', padding: '14px', border: `1px solid ${tableBorder}`, marginBottom: '14px' }}>
         <div style={{ fontSize: '10px', color: textMuted, fontFamily: 'var(--font-inter)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: '8px' }}>Avg Win / Loss</div>
         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-          <span style={{ fontSize: '18px', fontFamily: 'var(--font-playfair)', fontWeight: 700, color: '#22c55e' }}>
+          <span className="fc-num" style={{ fontSize: '18px', fontFamily: 'var(--font-inter)', fontWeight: 700, color: '#22c55e' }}>
             <span style={mask}>{usd(avgWin)}</span>
           </span>
-          <span style={{ fontSize: '18px', fontFamily: 'var(--font-playfair)', fontWeight: 700, color: RED }}>
+          <span className="fc-num" style={{ fontSize: '18px', fontFamily: 'var(--font-inter)', fontWeight: 700, color: RED }}>
             <span style={mask}>{usd(Math.abs(avgLoss))}</span>
           </span>
         </div>
@@ -672,7 +672,7 @@ export default function JournalDashboard() {
                     <div style={{ fontSize: '10px', color: textMuted, fontFamily: 'var(--font-inter)' }}>{new Date(t.trade_date + 'T12:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}</div>
                   </div>
                 </div>
-                <div style={{ fontSize: '13px', fontFamily: 'var(--font-playfair)', fontWeight: 700, color: t.pnl >= 0 ? '#22c55e' : RED }}>
+                <div className="fc-num" style={{ fontSize: '13px', fontFamily: 'var(--font-inter)', fontWeight: 700, color: t.pnl >= 0 ? '#22c55e' : RED }}>
                   <span style={mask}>{usd(t.pnl, { sign: true, decimals: 2 })}</span>
                 </div>
               </div>
