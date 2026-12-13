@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabase'
 import { useDarkMode, useIncognito } from '@/lib/hooks'
 import { getTheme } from '@/lib/styles'
 import { usd } from '@/lib/money'
-import { loadTodaySession, sessionTimeLabel, isRestType } from '@/lib/schedule'
+import { loadMemberSchedule, sessionTimeLabel, isRestType, sessionTitle, sessionDetail, Session, MemberSchedule } from '@/lib/schedule'
 
 // Real time zones, so summer/winter time (GMT/BST, EST/EDT, AEST/AEDT) is always right.
 // `label` is only used for zones without daylight saving, where browsers show "GMT+9" instead of a name.
@@ -53,14 +53,6 @@ const QUOTES = [
   'Consistency is the only strategy that compounds.',
 ]
 
-type ScheduleRow = {
-  session_type: string
-  description: string | null
-  discord_url: string | null
-  start_time?: string | null
-  timezone?: string | null
-}
-
 function CircleGauge({ value, max, color, label, dark }: { value: number; max: number; color: string; label: string; dark: boolean }) {
   const size = 72; const strokeWidth = 7; const radius = (size - strokeWidth) / 2
   const circumference = 2 * Math.PI * radius
@@ -107,7 +99,8 @@ export default function DashboardHome() {
   const [times, setTimes] = useState<string[]>(CLOCKS.map(c => getTime(c)))
   const [allTrades, setAllTrades] = useState<any[]>([])
   const [stats, setStats] = useState({ total: 0, pnl: 0, winRate: 0, beRate: 0, profitFactor: 0, grossProfit: 0, grossLoss: 0 })
-  const [todaySession, setTodaySession] = useState<ScheduleRow | null>(null)
+  const [todaySession, setTodaySession] = useState<Session | null>(null)
+  const [nextCall, setNextCall] = useState<MemberSchedule['next']>(null)
   const [isMobile, setIsMobile] = useState(false)
 
   const today = new Date()
@@ -144,7 +137,7 @@ export default function DashboardHome() {
         setStats({ total, pnl, winRate: wins + losses > 0 ? Math.round((wins / (wins + losses)) * 100) : 0, beRate: 0, profitFactor, grossProfit, grossLoss })
       }
     })
-    loadTodaySession().then(data => { if (data) setTodaySession(data) })
+    loadMemberSchedule().then(({ today, next }) => { setTodaySession(today); setNextCall(next) }).catch(() => {})
   }, [])
 
   useEffect(() => {
@@ -158,7 +151,15 @@ export default function DashboardHome() {
   const sessionType = todaySession?.session_type?.toLowerCase() || 'rest'
   const isRest = isRestType(sessionType)
   const sessionTime = !isRest ? sessionTimeLabel(todaySession?.start_time, todaySession?.timezone) : ''
-  const hasJoinLink = !!todaySession?.discord_url
+  const hasJoinLink = !isRest && !!todaySession?.discord_url
+  // On a day without a call, show the next call instead
+  const showNext = isRest && !!nextCall
+  const cardTitle = showNext ? sessionTitle(nextCall) : isRest ? (todaySession?.session_type || 'Rest & Review') : sessionTitle(todaySession)
+  const cardTime = showNext
+    ? `${nextCall!.date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' })}${nextCall!.start_time ? ' · ' + sessionTimeLabel(nextCall!.start_time, nextCall!.timezone, nextCall!.date) : ''}`
+    : sessionTime
+  const cardHost = showNext ? nextCall?.host : !isRest ? todaySession?.host : null
+  const cardDetail = showNext ? sessionDetail(nextCall) : isRest ? (todaySession?.description || '') : sessionDetail(todaySession)
 
   const { bg, cardBg, cardBorder, cardShadow, textPrimary, textMuted, accent } = getTheme(dark)
   const card = { background: cardBg, border: `0.5px solid ${cardBorder}`, borderRadius: '16px', boxShadow: cardShadow, padding: '22px 24px' }
@@ -198,16 +199,17 @@ export default function DashboardHome() {
           </h1>
         </div>
 
-        <div style={{ ...card, background: isRest ? cardBg : sc.bg, border: `0.5px solid ${isRest ? cardBorder : sc.border}`, marginBottom: '12px', opacity: isRest ? 0.7 : 1 }}>
+        <div style={{ ...card, background: isRest ? cardBg : sc.bg, border: `0.5px solid ${isRest ? cardBorder : sc.border}`, marginBottom: '12px', opacity: isRest ? (showNext ? 0.9 : 0.7) : 1 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div style={{ flex: 1 }}>
               <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', letterSpacing: '0.12em', textTransform: 'uppercase' as const, color: sc.label, marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                 {!isRest && <div style={{ width: '6px', height: '6px', borderRadius: '50%', background: sc.label, animation: 'sessionPulse 2s ease-in-out infinite' }} />}
-                {isRest ? 'Today' : 'Live today'}
+                {showNext ? 'Next call' : isRest ? 'Today' : 'Live today'}
               </div>
-              <div style={{ fontSize: '16px', fontWeight: '700', color: isRest ? textMuted : textPrimary, marginBottom: '3px' }}>{todaySession?.session_type || 'Rest & Review'}</div>
-              {sessionTime && <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', fontWeight: 600, color: sc.label, marginBottom: '3px' }}>{sessionTime}</div>}
-              <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted, lineHeight: '1.5' }}>{todaySession?.description || 'Recovery and reflection'}</div>
+              <div style={{ fontSize: '16px', fontWeight: '700', color: isRest && !showNext ? textMuted : textPrimary, marginBottom: '3px' }}>{cardTitle}</div>
+              {cardTime && <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', fontWeight: 600, color: showNext ? accent : sc.label, marginBottom: '3px' }}>{cardTime}</div>}
+              {cardHost && <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', fontWeight: 600, color: textPrimary, marginBottom: '3px' }}>with {cardHost}</div>}
+              <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted, lineHeight: '1.5' }}>{cardDetail || (isRest && !showNext ? 'Recovery and reflection' : '')}</div>
             </div>
             {hasJoinLink && (
               <a href={todaySession!.discord_url!} target="_blank" rel="noopener noreferrer"
@@ -373,15 +375,16 @@ export default function DashboardHome() {
             </div>
           </div>
         </div>
-        <div style={{ ...card, background: isRest ? (dark ? 'rgba(255,255,255,0.02)' : 'rgba(26,26,26,0.02)') : sc.bg, border: `0.5px solid ${isRest ? (dark ? 'rgba(255,255,255,0.04)' : 'rgba(26,26,26,0.06)') : sc.border}`, opacity: isRest ? 0.6 : 1, display: 'flex', flexDirection: 'column' as const, justifyContent: 'space-between' }}>
+        <div style={{ ...card, background: isRest ? (dark ? 'rgba(255,255,255,0.02)' : 'rgba(26,26,26,0.02)') : sc.bg, border: `0.5px solid ${isRest ? (dark ? 'rgba(255,255,255,0.04)' : 'rgba(26,26,26,0.06)') : sc.border}`, opacity: isRest ? (showNext ? 0.9 : 0.6) : 1, display: 'flex', flexDirection: 'column' as const, justifyContent: 'space-between' }}>
           <div>
             <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', letterSpacing: '0.12em', textTransform: 'uppercase' as const, color: sc.label, marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
               {!isRest && <div style={{ position: 'relative', width: '8px', height: '8px', flexShrink: 0 }}><div style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: sc.label, animation: 'sessionPulse 2s ease-in-out infinite' }} /><div style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: sc.label }} /></div>}
-              {isRest ? '—' : 'Live today'}
+              {showNext ? 'Next call' : isRest ? '—' : 'Live today'}
             </div>
-            <div style={{ fontSize: '18px', fontWeight: '700', color: isRest ? textMuted : textPrimary, marginBottom: '4px', lineHeight: 1.2 }}>{todaySession?.session_type || 'Rest & Review'}</div>
-            {sessionTime && <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', fontWeight: 600, color: sc.label, marginBottom: '4px' }}>{sessionTime}</div>}
-            <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted, lineHeight: '1.5' }}>{todaySession?.description || 'Recovery, reflection, and preparation'}</div>
+            <div style={{ fontSize: '18px', fontWeight: '700', color: isRest && !showNext ? textMuted : textPrimary, marginBottom: '4px', lineHeight: 1.2 }}>{cardTitle}</div>
+            {cardTime && <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', fontWeight: 600, color: showNext ? accent : sc.label, marginBottom: '4px' }}>{cardTime}</div>}
+            {cardHost && <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', fontWeight: 600, color: textPrimary, marginBottom: '4px' }}>with {cardHost}</div>}
+            <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted, lineHeight: '1.5' }}>{cardDetail || (isRest && !showNext ? 'Recovery, reflection, and preparation' : '')}</div>
           </div>
           {hasJoinLink && (
             <a href={todaySession!.discord_url!} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', marginTop: '14px', padding: '8px 16px', background: sc.label, color: '#ffffff', borderRadius: '8px', fontFamily: 'var(--font-inter)', fontSize: '11px', fontWeight: '700', letterSpacing: '0.06em', textDecoration: 'none', alignSelf: 'flex-start' as const }}>Join Now →</a>

@@ -46,9 +46,8 @@ export default function UpgradePage() {
           <div style={{ fontFamily: 'var(--font-inter)', fontSize: '9px', letterSpacing: '0.12em', textTransform: 'uppercase' as const, color: textMuted, marginBottom: '16px' }}>What Premium unlocks</div>
           {[
             'Full course library — all 6 categories',
-            'Live sessions 5x per week',
-            'Weekly 1-on-1 personal call with Mauro',
-            'Saturday psychology session',
+            'Weekly prep call + weekly group call',
+            'Weekly 1-on-1 call with your mentor',
             'Q&A — direct access to ask anything',
             'Achievements — track your milestones',
           ].map((item, i) => (

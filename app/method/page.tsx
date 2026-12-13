@@ -37,7 +37,7 @@ const WEEK = {
     name: 'Premium',
     tagline: 'A mentor in your corner, every week.',
     items: [
-      { title: '2 Premium group calls per week', desc: 'One with Mauro (quant trading for prop firms) and one with Oliwier (ICT).' },
+      { title: 'Weekly prep call + weekly group call', desc: 'Prep for the trading week every weekend, plus a live group call between Friday and Sunday, hosted by Mauro or Oliwier.' },
       { title: 'Weekly 1-on-1 with your mentor', desc: 'Your trades, your journal and your questions, answered directly.' },
       { title: 'Both technical tracks + full course library', desc: 'Every lesson, both approaches, always growing.' },
       { title: 'Private Discord + mentor access', desc: 'Analysis, setups and direct answers from Mauro and Oliwier.' },
@@ -340,7 +340,7 @@ export default function Method() {
               <p style={{ fontFamily: 'var(--font-inter)', fontSize: '14px', color: 'rgba(255,255,255,0.65)', lineHeight: '1.85', marginBottom: '28px' }}>The weekly 1-on-1 call is the core of this membership. Every week you sit down with your mentor and go through exactly where you are — what is working, what is not, and what to focus on next.</p>
               </ReadMore>
               <div style={{ display: 'flex', flexDirection: 'column' as const, gap: '10px', marginBottom: '28px' }}>
-                {['Everything in Standard', 'Full course library — both technical tracks', '2 Premium group calls per week', 'Weekly 1-on-1 personal call', 'Private Discord community', 'Direct access to your mentor'].map((item, i) => (
+                {['Everything in Standard', 'Full course library — both technical tracks', 'Weekly prep call + group call', 'Weekly 1-on-1 personal call', 'Private Discord community', 'Direct access to your mentor'].map((item, i) => (
                   <div key={i} style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
                     <div style={{ width: '5px', height: '5px', borderRadius: '50%', background: '#7aaee8', flexShrink: 0, marginTop: '7px' }} />
                     <span style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', color: 'rgba(255,255,255,0.8)' }}>{item}</span>

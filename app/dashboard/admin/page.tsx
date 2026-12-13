@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useDarkMode } from '@/lib/hooks'
 import { getTheme } from '@/lib/styles'
 import { usd } from '@/lib/money'
-import { DAY_LABELS, DEFAULT_TIMEZONE, SESSION_TYPES, TIMEZONES, ScheduleOverride, ScheduleRow, isRestType, localDateKey } from '@/lib/schedule'
+import { CALL_KINDS, CALL_ORDER, CallKind, DAY_LABELS, DEFAULT_TIMEZONE, HOSTS, SESSION_TYPES, SPECIAL_DATE, TIMEZONES, ScheduleOverride, WeeklyCall, isRestType, localDateKey } from '@/lib/schedule'
 
 const BRAND = '#2B5EA7'
 const GREEN = '#22c55e'
@@ -70,7 +70,7 @@ type ContactMessage = { id: string; created_at: string; name: string; email: str
 
 const SUBJECT_LABELS: Record<string, string> = { membership: 'Membership & Pricing', premium: 'Premium Application', technical: 'Technical Support', other: 'Something Else' }
 
-const EMPTY_OVERRIDE = { date: '', session_type: 'No Session', start_time: '', timezone: DEFAULT_TIMEZONE, description: '', discord_url: '' }
+const EMPTY_OVERRIDE = { date: '', session_type: SPECIAL_DATE, host: '', start_time: '', timezone: DEFAULT_TIMEZONE, description: '', discord_url: '' }
 
 // A readable temporary password, e.g. "Flow-7k3m-Q9xa"
 function makePassword() {
@@ -134,9 +134,10 @@ export default function AdminPage() {
   const [profileNames, setProfileNames] = useState<Record<string, string>>({})
 
   // Schedule
-  const [schedule, setSchedule] = useState<ScheduleRow[]>([])
+  const [calls, setCalls] = useState<WeeklyCall[]>([])
+  const [callsAvailable, setCallsAvailable] = useState(true)
   const [scheduleLoading, setScheduleLoading] = useState(true)
-  const [scheduleEdits, setScheduleEdits] = useState<Record<number, Partial<ScheduleRow>>>({})
+  const [callEdits, setCallEdits] = useState<Partial<Record<CallKind, Partial<WeeklyCall>>>>({})
   const [scheduleSaving, setScheduleSaving] = useState(false)
   const [scheduleSaved, setScheduleSaved] = useState(false)
   const [scheduleError, setScheduleError] = useState('')
@@ -268,11 +269,12 @@ export default function AdminPage() {
 
   async function loadSchedule() {
     setScheduleLoading(true)
-    const [{ data }, ov] = await Promise.all([
-      supabase.from('weekly_schedule').select('*').order('day'),
+    const [cr, ov] = await Promise.all([
+      supabase.from('weekly_calls').select('*'),
       supabase.from('schedule_overrides').select('*').gte('date', localDateKey()).order('date'),
     ])
-    if (data) setSchedule(data)
+    setCallsAvailable(!cr.error)
+    setCalls((cr.data || []) as WeeklyCall[])
     setOverridesAvailable(!ov.error)
     setOverrides((ov.data || []) as ScheduleOverride[])
     setScheduleLoading(false)
@@ -435,41 +437,43 @@ export default function AdminPage() {
   }
 
   // ── Schedule ──
-  function scheduleValue(row: ScheduleRow, field: keyof ScheduleRow): string {
-    const edit = scheduleEdits[row.day]
-    if (edit && field in edit) return String(edit[field] ?? '')
-    if (field === 'timezone') return row.timezone || DEFAULT_TIMEZONE
-    return String(row[field] ?? '')
+  // The saved call, or sensible defaults if the row is missing
+  function savedCall(kind: CallKind): WeeklyCall {
+    const row = calls.find(c => c.kind === kind)
+    return row || { kind, active: false, host: HOSTS[0], day: CALL_KINDS[kind].days[CALL_KINDS[kind].days.length - 1], start_time: '19:00', timezone: DEFAULT_TIMEZONE, description: null, discord_url: null }
   }
 
-  function editSchedule(day: number, field: keyof ScheduleRow, value: string) {
+  function callValue<K extends keyof WeeklyCall>(kind: CallKind, field: K): WeeklyCall[K] {
+    const edit = callEdits[kind]
+    if (edit && field in edit) return edit[field] as WeeklyCall[K]
+    return savedCall(kind)[field]
+  }
+
+  function editCall<K extends keyof WeeklyCall>(kind: CallKind, field: K, value: WeeklyCall[K]) {
     setScheduleSaved(false)
-    setScheduleEdits(prev => ({ ...prev, [day]: { ...prev[day], [field]: value } }))
+    setCallEdits(prev => ({ ...prev, [kind]: { ...prev[kind], [field]: value } }))
   }
 
   async function saveSchedule() {
     setScheduleSaving(true)
     setScheduleError('')
-    for (const row of schedule) {
-      const e = scheduleEdits[row.day]
-      if (!e) continue
-      const full = {
-        session_type: e.session_type ?? row.session_type,
-        description: e.description ?? row.description,
-        discord_url: e.discord_url !== undefined ? (e.discord_url || null) : row.discord_url,
-        start_time: e.start_time !== undefined ? (e.start_time || null) : (row.start_time ?? null),
-        timezone: e.timezone ?? row.timezone ?? DEFAULT_TIMEZONE,
-      }
-      let { error } = await supabase.from('weekly_schedule').update(full).eq('id', row.id)
-      if (error && /start_time|timezone/.test(error.message)) {
-        // Database not updated yet: save without the time fields.
-        const { start_time: _s, timezone: _t, ...rest } = full
-        void _s; void _t
-        ;({ error } = await supabase.from('weekly_schedule').update(rest).eq('id', row.id))
-      }
-      if (error) { setScheduleError(`Could not save ${DAY_LABELS[row.day]}: ${error.message}`); setScheduleSaving(false); return }
+    for (const kind of CALL_ORDER) {
+      if (!callEdits[kind]) continue
+      const merged = { ...savedCall(kind), ...callEdits[kind] }
+      const { error } = await supabase.from('weekly_calls').upsert({
+        kind,
+        active: !!merged.active,
+        host: merged.host || null,
+        day: merged.day,
+        start_time: merged.start_time || null,
+        timezone: merged.timezone || DEFAULT_TIMEZONE,
+        description: merged.description || null,
+        discord_url: merged.discord_url || null,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: 'kind' })
+      if (error) { setScheduleError(`Could not save the ${CALL_KINDS[kind].label}: ${error.message}`); setScheduleSaving(false); return }
     }
-    setScheduleEdits({})
+    setCallEdits({})
     await loadSchedule()
     setScheduleSaving(false)
     setScheduleSaved(true)
@@ -480,14 +484,23 @@ export default function AdminPage() {
     if (!overrideForm.date) return
     setSavingOverride(true)
     setOverrideError('')
-    const { error } = await supabase.from('schedule_overrides').upsert({
+    const rest = isRestType(overrideForm.session_type)
+    const row = {
       date: overrideForm.date,
       session_type: overrideForm.session_type,
       description: overrideForm.description || null,
-      start_time: overrideForm.start_time || null,
+      start_time: rest ? null : (overrideForm.start_time || null),
       timezone: overrideForm.timezone || DEFAULT_TIMEZONE,
-      discord_url: overrideForm.discord_url || null,
-    }, { onConflict: 'date' })
+      discord_url: rest ? null : (overrideForm.discord_url || null),
+      host: rest ? null : (overrideForm.host || null),
+    }
+    let { error } = await supabase.from('schedule_overrides').upsert(row, { onConflict: 'date' })
+    if (error && /host/.test(error.message)) {
+      // supabase/schedule.sql not run yet: save without the host.
+      const { host: _h, ...withoutHost } = row
+      void _h
+      ;({ error } = await supabase.from('schedule_overrides').upsert(withoutHost, { onConflict: 'date' }))
+    }
     setSavingOverride(false)
     if (error) { setOverrideError('Could not save: ' + error.message); return }
     setOverrideForm(EMPTY_OVERRIDE)
@@ -557,7 +570,9 @@ export default function AdminPage() {
     return !wq || (profileNames[p.user_id] || '').toLowerCase().includes(wq) || (p.caption || '').toLowerCase().includes(wq)
   })
   const todayIndex = (new Date().getDay() + 6) % 7
-  const unsavedDays = Object.keys(scheduleEdits).length
+  const unsavedCalls = Object.keys(callEdits).length
+  const prepDay = callValue('prep', 'day')
+  const sameDay = callValue('prep', 'active') && callValue('group', 'active') && prepDay === callValue('group', 'day')
   const totalLessons = lessons.length
   const overrideRest = isRestType(overrideForm.session_type)
 
@@ -895,11 +910,11 @@ export default function AdminPage() {
 
       {/* ═══════════ SCHEDULE ═══════════ */}
       {activeTab === 'schedule' && (
-        <div style={{ paddingBottom: unsavedDays > 0 ? '80px' : 0 }}>
+        <div style={{ paddingBottom: unsavedCalls > 0 ? '80px' : 0 }}>
           <div style={{ display: 'flex', alignItems: 'flex-end', gap: '12px', marginBottom: '14px', flexWrap: 'wrap' as const }}>
             <div style={{ flex: 1, minWidth: '240px' }}>
-              <div style={sectionTitle}>Weekly schedule</div>
-              <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: textMuted, marginTop: '4px' }}>What members see on their homepage each day. Add a Discord link to show the Join button, or leave it empty to hide it.</div>
+              <div style={sectionTitle}>Weekly calls</div>
+              <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: textMuted, marginTop: '4px' }}>Two calls every week. Pick who hosts, the day and the start time. Members see the call on their homepage on that day, and the next call on the other days. Add a Discord link to show the Join button.</div>
             </div>
             {scheduleSaved && <span style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', fontWeight: 600, color: GREEN }}>Saved ✓</span>}
           </div>
@@ -907,63 +922,91 @@ export default function AdminPage() {
 
           {scheduleLoading ? (
             <div style={emptyState}>Loading schedule…</div>
-          ) : (
-            <div style={{ ...card, overflow: 'hidden', marginBottom: '28px' }}>
-              {schedule.map((row, idx) => {
-                const isToday = row.day === todayIndex
-                const changed = !!scheduleEdits[row.day]
-                const type = scheduleValue(row, 'session_type')
-                const desc = scheduleValue(row, 'description')
-                const link = scheduleValue(row, 'discord_url')
-                const rest = isRestType(type)
-                const clash = rest && /\b(live|call)\b/i.test(desc)
-                return (
-                  <div key={row.id} style={{ padding: isMobile ? '16px' : '16px 22px', borderBottom: idx < schedule.length - 1 ? `0.5px solid ${tableBorder}` : 'none', background: changed ? (dark ? 'rgba(43,94,167,0.08)' : 'rgba(43,94,167,0.04)') : 'transparent' }}>
-                    <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '110px minmax(0, 1.3fr) 110px minmax(0, 1fr) minmax(0, 2fr)', gap: '10px', alignItems: 'end' }}>
-                      <div style={{ paddingBottom: isMobile ? 0 : '9px' }}>
-                        <div style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', fontWeight: 700, color: isToday ? BRAND : textPrimary }}>{DAY_LABELS[row.day]}</div>
-                        {isToday && <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: BRAND }}>Today</div>}
-                      </div>
-                      <div>
-                        {(idx === 0 || isMobile) && <label style={labelStyle}>Session</label>}
-                        <select value={type} onChange={e => editSchedule(row.day, 'session_type', e.target.value)} style={selectStyle}>
-                          {[...new Set([type, ...SESSION_TYPES])].filter(Boolean).map(t => <option key={t} value={t}>{t}</option>)}
-                        </select>
-                      </div>
-                      <div>
-                        {(idx === 0 || isMobile) && <label style={labelStyle}>Start</label>}
-                        <input type="time" value={scheduleValue(row, 'start_time')} disabled={rest} onChange={e => editSchedule(row.day, 'start_time', e.target.value)} style={{ ...inputStyle, opacity: rest ? 0.4 : 1 }} />
-                      </div>
-                      <div>
-                        {(idx === 0 || isMobile) && <label style={labelStyle}>Time zone</label>}
-                        <select value={scheduleValue(row, 'timezone')} disabled={rest} onChange={e => editSchedule(row.day, 'timezone', e.target.value)} style={{ ...selectStyle, opacity: rest ? 0.4 : 1 }}>
-                          {TIMEZONES.map(z => <option key={z.value} value={z.value}>{z.label}</option>)}
-                        </select>
-                      </div>
-                      <div>
-                        {(idx === 0 || isMobile) && <label style={labelStyle}>Description</label>}
-                        <input value={desc} onChange={e => editSchedule(row.day, 'description', e.target.value)} placeholder="What happens in this session" style={{ ...inputStyle, borderColor: clash ? AMBER : inputBorder }} />
-                      </div>
-                    </div>
-                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' as const, marginTop: '8px', marginLeft: isMobile ? 0 : '120px' }}>
-                      <input type="url" value={link} onChange={e => editSchedule(row.day, 'discord_url', e.target.value)} placeholder="Discord link (optional, shows the Join button)" style={{ ...inputStyle, flex: 1, minWidth: '220px', fontSize: '12px', borderColor: link ? `${GREEN}88` : inputBorder }} />
-                      {link && <button onClick={() => editSchedule(row.day, 'discord_url', '')} style={ghostBtn}>Remove link</button>}
-                    </div>
-                    {clash && (
-                      <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: AMBER, marginTop: '8px', marginLeft: isMobile ? 0 : '120px' }}>
-                        Check this day: the session is &ldquo;{type}&rdquo; but the description mentions a live call. Members will see it as a rest day.
-                      </div>
-                    )}
-                  </div>
-                )
-              })}
+          ) : !callsAvailable ? (
+            <div style={{ ...card, padding: '20px', marginBottom: '28px', fontFamily: 'var(--font-inter)', fontSize: '13px', color: textMuted, lineHeight: 1.6 }}>
+              The weekly calls table does not exist yet. Run <b>supabase/schedule.sql</b> in the Supabase SQL Editor, then reload this page.
             </div>
+          ) : (
+            <>
+              {sameDay && (
+                <div style={notice(AMBER)}>Both calls are on {DAY_LABELS[prepDay ?? 6]}. That works: members see the earliest one first, then the next one once it has ended.</div>
+              )}
+              <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '14px', marginBottom: '28px' }}>
+                {CALL_ORDER.map(kind => {
+                  const info = CALL_KINDS[kind]
+                  const active = !!callValue(kind, 'active')
+                  const day = callValue(kind, 'day')
+                  const start = callValue(kind, 'start_time') || ''
+                  const link = callValue(kind, 'discord_url') || ''
+                  const changed = !!callEdits[kind]
+                  const dayOutside = day === null || !info.days.includes(day)
+                  return (
+                    <div key={kind} style={{ ...card, padding: isMobile ? '16px' : '20px 22px', border: `0.5px solid ${changed ? BRAND : cardBorder}`, opacity: active ? 1 : 0.85 }}>
+                      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '10px', marginBottom: '16px' }}>
+                        <div>
+                          <div style={{ fontFamily: 'var(--font-playfair)', fontSize: '17px', fontWeight: 700, color: textPrimary }}>{info.label}</div>
+                          <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: textMuted, marginTop: '2px' }}>Every week, {info.window}</div>
+                        </div>
+                        <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
+                          <button onClick={() => editCall(kind, 'active', true)} style={{ ...pill(active), background: active ? GREEN : 'transparent', border: `1px solid ${active ? GREEN : inputBorder}` }}>On</button>
+                          <button onClick={() => editCall(kind, 'active', false)} style={pill(!active)}>Paused</button>
+                        </div>
+                      </div>
+
+                      <label style={labelStyle}>Host</label>
+                      <div style={{ display: 'flex', gap: '6px', marginBottom: '14px', flexWrap: 'wrap' as const }}>
+                        {HOSTS.map(h => <button key={h} onClick={() => editCall(kind, 'host', h)} style={pill(callValue(kind, 'host') === h)}>{h}</button>)}
+                      </div>
+
+                      <label style={labelStyle}>Day</label>
+                      <div style={{ display: 'flex', gap: '6px', marginBottom: '14px', flexWrap: 'wrap' as const }}>
+                        {info.days.map(d => (
+                          <button key={d} onClick={() => editCall(kind, 'day', d)} style={pill(day === d)}>
+                            {DAY_LABELS[d]}{d === todayIndex ? ' · today' : ''}
+                          </button>
+                        ))}
+                      </div>
+                      {dayOutside && <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: AMBER, margin: '-6px 0 12px' }}>Pick a day ({info.window}).</div>}
+
+                      <div style={{ display: 'grid', gridTemplateColumns: '110px minmax(0, 1fr)', gap: '10px', marginBottom: '12px' }}>
+                        <div>
+                          <label style={labelStyle}>Start</label>
+                          <input type="time" value={start.slice(0, 5)} onChange={e => editCall(kind, 'start_time', e.target.value)} style={{ ...inputStyle, borderColor: active && !start ? AMBER : inputBorder }} />
+                        </div>
+                        <div>
+                          <label style={labelStyle}>Time zone</label>
+                          <select value={callValue(kind, 'timezone') || DEFAULT_TIMEZONE} onChange={e => editCall(kind, 'timezone', e.target.value)} style={selectStyle}>
+                            {TIMEZONES.map(z => <option key={z.value} value={z.value}>{z.label}</option>)}
+                          </select>
+                        </div>
+                      </div>
+                      {active && !start && <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: AMBER, margin: '-4px 0 12px' }}>Add a start time so members know when to join.</div>}
+
+                      <label style={labelStyle}>Description</label>
+                      <input value={callValue(kind, 'description') || ''} onChange={e => editCall(kind, 'description', e.target.value)} placeholder={info.defaultDescription} style={{ ...inputStyle, marginBottom: '12px' }} />
+
+                      <label style={labelStyle}>Discord link</label>
+                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                        <input type="url" value={link} onChange={e => editCall(kind, 'discord_url', e.target.value)} placeholder="Optional, shows the Join button" style={{ ...inputStyle, flex: 1, fontSize: '12px', borderColor: link ? `${GREEN}88` : inputBorder }} />
+                        {link && <button onClick={() => editCall(kind, 'discord_url', '')} style={ghostBtn}>Remove</button>}
+                      </div>
+
+                      <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: active ? BRAND : textMuted, marginTop: '14px', fontWeight: 600 }}>
+                        {active
+                          ? `Members see: ${day !== null ? DAY_LABELS[day] : '—'}${start ? ' ' + start.slice(0, 5) + ' ' + zoneShort(callValue(kind, 'timezone') || DEFAULT_TIMEZONE) : ''} with ${callValue(kind, 'host') || '—'}`
+                          : 'Paused: members do not see this call.'}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </>
           )}
 
           {/* Special dates (one-off overrides) */}
           <div style={{ marginBottom: '14px' }}>
             <div style={sectionTitle}>Special dates</div>
-            <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: textMuted, marginTop: '4px' }}>One-off changes for a single date, like FOMC day or a holiday. On that date it replaces the weekly schedule, and the next day the weekly schedule is back by itself.</div>
+            <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: textMuted, marginTop: '4px' }}>One-off changes for a single date. Use &ldquo;Special Date&rdquo; for things like an FOMC live session, or &ldquo;No Session&rdquo; to cancel the calls that day (holiday). On that date it replaces the weekly calls, and the day after everything is back to normal by itself.</div>
           </div>
           {!overridesAvailable ? (
             <div style={{ ...card, padding: '20px', fontFamily: 'var(--font-inter)', fontSize: '12px', color: textMuted }}>Special dates are being set up and will be available soon.</div>
@@ -975,19 +1018,26 @@ export default function AdminPage() {
                     {new Date(o.date + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
                   </div>
                   <div style={{ flex: 1, minWidth: '180px' }}>
-                    <div style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', fontWeight: 600, color: isRestType(o.session_type) ? textMuted : BRAND }}>{o.session_type}{o.start_time && !isRestType(o.session_type) ? ` · ${o.start_time} ${zoneShort(o.timezone)}` : ''}</div>
+                    <div style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', fontWeight: 600, color: isRestType(o.session_type) ? textMuted : BRAND }}>{o.session_type}{o.start_time && !isRestType(o.session_type) ? ` · ${o.start_time.slice(0, 5)} ${zoneShort(o.timezone)}` : ''}{o.host && !isRestType(o.session_type) ? ` · ${o.host}` : ''}</div>
                     {o.description && <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: textMuted }}>{o.description}</div>}
                   </div>
                   {isPending('override', o.id) ? renderConfirm('Remove this date?', 'Remove', () => deleteOverride(o.id)) : <button onClick={() => setPending({ type: 'override', id: o.id })} style={dangerBtn}>Remove</button>}
                 </div>
               ))}
               <div style={{ padding: isMobile ? '16px' : '16px 22px', background: inputBg }}>
-                <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '160px minmax(0, 1.2fr) 110px minmax(0, 1fr)', gap: '10px', alignItems: 'end', marginBottom: '10px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '160px minmax(0, 1.2fr) minmax(0, 0.8fr) 110px minmax(0, 1fr)', gap: '10px', alignItems: 'end', marginBottom: '10px' }}>
                   <div><label style={labelStyle}>Date</label><input type="date" min={localDateKey()} value={overrideForm.date} onChange={e => setOverrideForm({ ...overrideForm, date: e.target.value })} style={{ ...inputStyle, background: cardBg }} /></div>
                   <div>
                     <label style={labelStyle}>Session</label>
                     <select value={overrideForm.session_type} onChange={e => setOverrideForm({ ...overrideForm, session_type: e.target.value })} style={{ ...selectStyle, backgroundColor: cardBg }}>
                       {SESSION_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label style={labelStyle}>Host</label>
+                    <select value={overrideForm.host} disabled={overrideRest} onChange={e => setOverrideForm({ ...overrideForm, host: e.target.value })} style={{ ...selectStyle, backgroundColor: cardBg, opacity: overrideRest ? 0.4 : 1 }}>
+                      <option value="">—</option>
+                      {HOSTS.map(h => <option key={h} value={h}>{h}</option>)}
                     </select>
                   </div>
                   <div><label style={labelStyle}>Start</label><input type="time" value={overrideForm.start_time} disabled={overrideRest} onChange={e => setOverrideForm({ ...overrideForm, start_time: e.target.value })} style={{ ...inputStyle, background: cardBg, opacity: overrideRest ? 0.4 : 1 }} /></div>
@@ -999,8 +1049,8 @@ export default function AdminPage() {
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' as const }}>
-                  <input value={overrideForm.description} onChange={e => setOverrideForm({ ...overrideForm, description: e.target.value })} placeholder="e.g. FOMC day, no trading" style={{ ...inputStyle, background: cardBg, flex: 2, minWidth: '200px' }} />
-                  <input type="url" value={overrideForm.discord_url} onChange={e => setOverrideForm({ ...overrideForm, discord_url: e.target.value })} placeholder="Discord link (optional)" style={{ ...inputStyle, background: cardBg, flex: 1, minWidth: '180px' }} />
+                  <input value={overrideForm.description} onChange={e => setOverrideForm({ ...overrideForm, description: e.target.value })} placeholder={overrideRest ? 'e.g. Christmas, no calls this day' : 'e.g. FOMC live session'} style={{ ...inputStyle, background: cardBg, flex: 2, minWidth: '200px' }} />
+                  <input type="url" value={overrideForm.discord_url} disabled={overrideRest} onChange={e => setOverrideForm({ ...overrideForm, discord_url: e.target.value })} placeholder="Discord link (optional)" style={{ ...inputStyle, background: cardBg, flex: 1, minWidth: '180px' }} />
                   <button onClick={addOverride} disabled={!overrideForm.date || savingOverride} style={primaryBtn(!!overrideForm.date && !savingOverride)}>{savingOverride ? 'Adding…' : '+ Add date'}</button>
                 </div>
                 {overrideError && <div style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: RED, marginTop: '8px' }}>{overrideError}</div>}
@@ -1009,10 +1059,10 @@ export default function AdminPage() {
           )}
 
           {/* One save bar for the whole week */}
-          {unsavedDays > 0 && (
+          {unsavedCalls > 0 && (
             <div style={{ position: 'fixed', left: '50%', bottom: '24px', transform: 'translateX(-50%)', zIndex: 50, display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 12px 10px 20px', background: '#0d1e36', borderRadius: '14px', boxShadow: '0 10px 30px rgba(0,0,0,0.25)', maxWidth: 'calc(100vw - 32px)', boxSizing: 'border-box' as const }}>
-              <span style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', color: '#ffffff', whiteSpace: 'nowrap' as const }}>{unsavedDays} {unsavedDays === 1 ? 'day' : 'days'} changed</span>
-              <button onClick={() => setScheduleEdits({})} style={{ ...ghostBtn, color: 'rgba(255,255,255,0.75)', border: '0.5px solid rgba(255,255,255,0.25)' }}>Discard</button>
+              <span style={{ fontFamily: 'var(--font-inter)', fontSize: '13px', color: '#ffffff', whiteSpace: 'nowrap' as const }}>{unsavedCalls} {unsavedCalls === 1 ? 'call' : 'calls'} changed</span>
+              <button onClick={() => setCallEdits({})} style={{ ...ghostBtn, color: 'rgba(255,255,255,0.75)', border: '0.5px solid rgba(255,255,255,0.25)' }}>Discard</button>
               <button onClick={saveSchedule} disabled={scheduleSaving} style={primaryBtn(!scheduleSaving)}>{scheduleSaving ? 'Saving…' : 'Save schedule'}</button>
             </div>
           )}
