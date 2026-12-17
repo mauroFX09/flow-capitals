@@ -139,7 +139,7 @@ function PostForm({ form, setForm, screenshotUrl, setScreenshotUrl, uploading, s
           {screenshotUrl ? (
             <div style={{ position: 'relative', width: '100%', height: '160px', borderRadius: '10px', overflow: 'hidden', border: `0.5px solid ${cardBorder}` }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={screenshotUrl} alt="upload" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              <img src={screenshotUrl} alt="upload" style={{ width: '100%', height: '100%', objectFit: 'contain', background: dark ? '#0d1e36' : 'rgba(0,0,0,0.04)' }} />
               <button onClick={() => setScreenshotUrl('')} aria-label="Remove" style={{ position: 'absolute', top: '8px', right: '8px', background: 'rgba(0,0,0,0.7)', border: 'none', borderRadius: '50%', width: '28px', height: '28px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon name="close" size={12} color="#ffffff" /></button>
             </div>
           ) : (
@@ -198,7 +198,16 @@ export default function TradingWall() {
   const [screenshotUrl, setScreenshotUrl] = useState('')
   const [form, setForm] = useState<FormState>(EMPTY_FORM)
   const [postError, setPostError] = useState('')
+  const [lightbox, setLightbox] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+
+  // Close the full-size certificate view with Escape
+  useEffect(() => {
+    if (!lightbox) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setLightbox(null) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [lightbox])
 
   useEffect(() => {
     const saved = localStorage.getItem('fc-dark-mode')
@@ -469,10 +478,18 @@ export default function TradingWall() {
 
                 {/* Screenshot */}
                 {post.screenshot_url ? (
-                  <div style={{ width: '100%', aspectRatio: '16/9', overflow: 'hidden', flexShrink: 0 }}>
+                  <button
+                    onClick={() => setLightbox(post.screenshot_url)}
+                    aria-label="Open full size"
+                    title="Tap to view full size"
+                    style={{ position: 'relative', width: '100%', aspectRatio: '16/9', overflow: 'hidden', flexShrink: 0, padding: 0, border: 'none', cursor: 'zoom-in', background: '#0d1e36', display: 'block' }}
+                  >
+                    {/* Blurred copy fills the empty space behind the full image */}
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={post.screenshot_url} alt={isCert ? 'certificate' : 'payout'} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-                  </div>
+                    <img src={post.screenshot_url} alt="" aria-hidden="true" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', filter: 'blur(18px) brightness(0.55)', transform: 'scale(1.15)' }} />
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={post.screenshot_url} alt={isCert ? 'certificate' : 'payout'} style={{ position: 'relative', width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
+                  </button>
                 ) : (
                   <div style={{ width: '100%', aspectRatio: '16/9', background: dark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                     <Icon name="camera" size={30} color={textMuted} style={{ opacity: 0.4 }} />
@@ -504,6 +521,18 @@ export default function TradingWall() {
               </div>
             )
           })}
+        </div>
+      )}
+
+      {/* Full-size certificate / payout view */}
+      {lightbox && (
+        <div
+          onClick={() => setLightbox(null)}
+          style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(5,12,24,0.92)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: isMobile ? '16px' : '40px', cursor: 'zoom-out' }}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={lightbox} alt="full size" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', borderRadius: '8px', boxShadow: '0 20px 60px rgba(0,0,0,0.5)' }} />
+          <button onClick={() => setLightbox(null)} aria-label="Close" style={{ position: 'absolute', top: '16px', right: '16px', background: 'rgba(255,255,255,0.12)', border: 'none', borderRadius: '50%', width: '36px', height: '36px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon name="close" size={14} color="#ffffff" /></button>
         </div>
       )}
     </div>
