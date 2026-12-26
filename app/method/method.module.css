@@ -1,0 +1,21 @@
+.roadmap { padding: 0 40px 72px; }
+.track { position: relative; margin-top: 16px; }
+.stick { position: sticky; top: 76px; height: calc(100vh - 76px); min-height: 560px; display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center; }
+.chart { box-sizing: border-box; height: min(620px, 82%); display: flex; align-items: center; justify-content: center; padding: 32px; border-radius: 20px; background: #0d1e36; overflow: hidden; }
+.chart svg { height: 100% !important; max-width: none !important; }
+.stick li { padding-top: 9px; padding-bottom: 9px; font-size: 15px; }
+.stick li::before { top: 15px; }
+.premiumPoint { color: #2B5EA7 !important; font-weight: 500; }
+.dots { display: flex; gap: 6px; margin-top: 24px; }
+.dots i { width: 7px; height: 7px; border-radius: 4px; background: rgba(43, 94, 167, 0.18); transition: width 0.3s, background 0.3s; }
+.dots .dotOn { width: 28px; background: #2B5EA7; }
+.dots .dotDone { background: #2B5EA7; }
+.planTitle { font-size: 28px; font-weight: 700; line-height: 1.2; letter-spacing: -0.025em; color: #0d1e36; margin: 0 0 16px; }
+.nudge { margin-top: 40px; display: flex; align-items: center; justify-content: space-between; gap: 32px; }
+.nudge p { margin: 0; }
+.nudge a { flex-shrink: 0; }
+@media (max-width: 767px) {
+  .roadmap { padding: 0 24px 56px; }
+  .rows { margin-top: 28px; }
+  .nudge { flex-direction: column; align-items: stretch; gap: 20px; }
+}

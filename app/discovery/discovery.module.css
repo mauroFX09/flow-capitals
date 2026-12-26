@@ -1,0 +1,20 @@
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.pair figure { margin: 0; }
+.pair figcaption { margin-top: 12px; font-size: 15px; font-weight: 600; color: #0d1e36; }
+.side { position: sticky; top: 108px; }
+.rows { margin-top: 28px; }
+.value { border-top: 2px solid #2B5EA7; padding-top: 22px; }
+.timeline { list-style: none; margin: 48px 0 0; padding: 0; }
+.timeline li { display: grid; grid-template-columns: 200px 1fr; gap: 32px; padding: 28px 0; border-top: 1px solid rgba(13, 30, 54, 0.1); }
+.timeline li:last-child { border-bottom: 1px solid rgba(13, 30, 54, 0.1); }
+.year { font-size: 28px; font-weight: 700; line-height: 1.1; color: rgba(13, 30, 54, 0.4); }
+.milestone .year { color: #2B5EA7; }
+.step { max-width: 720px; }
+@media (max-width: 767px) {
+  .side { position: static; }
+  .timeline { margin-top: 32px; }
+  .timeline li { grid-template-columns: 58px 1fr; gap: 12px; padding: 19px 0; }
+  .year { font-size: 17px; line-height: 23px; }
+  .step button { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 0; background: none; border: none; text-align: left; font-family: var(--font-inter); font-size: 17px; font-weight: 600; line-height: 1.35; letter-spacing: -0.018em; color: #0d1e36; cursor: pointer; }
+  .step p { margin-top: 10px; }
+}

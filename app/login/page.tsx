@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 
 export default function Login() {
   const router = useRouter()
@@ -65,11 +66,10 @@ export default function Login() {
           </div>
 
           <div style={{ position: 'relative', maxWidth: '480px' }}>
-            <div style={{ width: '3px', height: '60px', background: '#2B5EA7', marginBottom: '32px', borderRadius: '2px' }} />
-            <blockquote style={{ fontFamily: 'var(--font-playfair)', fontSize: '32px', fontWeight: '700', color: '#ffffff', lineHeight: '1.3', letterSpacing: '-0.5px', marginBottom: '24px' }}>
-              "Two mentors.<br />Two edges.<br />One standard:<br />consistency."
+            <blockquote style={{ fontFamily: 'var(--font-inter)', fontSize: '40px', fontWeight: '700', color: '#ffffff', lineHeight: '1.15', letterSpacing: '-0.025em', marginBottom: '24px' }}>
+              &ldquo;Two mentors.<br />Two edges.<br />One standard:<br />consistency.&rdquo;
             </blockquote>
-            <p style={{ fontFamily: 'var(--font-inter)', fontSize: '14px', color: 'rgba(255,255,255,0.4)', letterSpacing: '0.06em' }}>
+            <p style={{ fontFamily: 'var(--font-inter)', fontSize: '15px', color: 'rgba(255,255,255,0.75)' }}>
               — Mauro &amp; Oliwier, Co-founders
             </p>
           </div>
@@ -78,7 +78,7 @@ export default function Login() {
             {[{ value: '7', label: 'Stage Roadmap' }, { value: '$200K', label: 'Max Funded Capital' }, { value: '3+', label: 'Years of Research' }].map(stat => (
               <div key={stat.label}>
                 <div className="fc-num" style={{ fontFamily: 'var(--font-inter)', fontSize: '22px', fontWeight: '700', color: '#ffffff', marginBottom: '2px' }}>{stat.value}</div>
-                <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: 'rgba(255,255,255,0.35)', letterSpacing: '0.08em', textTransform: 'uppercase' as const }}>{stat.label}</div>
+                <div style={{ fontFamily: 'var(--font-inter)', fontSize: '14px', color: 'rgba(255,255,255,0.7)' }}>{stat.label}</div>
               </div>
             ))}
           </div>
@@ -86,7 +86,7 @@ export default function Login() {
       )}
 
       {/* Right — login form */}
-      <div style={{ width: isMobile ? '100%' : '480px', flexShrink: 0, background: '#F5F2EC', display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: isMobile ? '48px 24px' : '48px 56px', minHeight: isMobile ? '100vh' : 'auto' }}>
+      <div style={{ width: isMobile ? '100%' : '480px', flexShrink: 0, background: 'radial-gradient(90% 60% at 100% 100%, rgba(122,174,232,0.28), transparent 70%), #ffffff', boxSizing: 'border-box' as const, display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: isMobile ? '48px 24px' : '48px 56px', minHeight: isMobile ? '100vh' : 'auto' }}>
 
         {/* Mobile logo */}
         {isMobile && (
@@ -101,32 +101,30 @@ export default function Login() {
         )}
 
         <div style={{ marginBottom: '36px' }}>
-          <div style={{ fontFamily: 'var(--font-inter)', fontSize: '10px', color: '#2B5EA7', letterSpacing: '0.18em', textTransform: 'uppercase' as const, marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <div style={{ width: '20px', height: '1px', background: '#2B5EA7' }} />Member Portal
-          </div>
-          <h1 style={{ fontFamily: 'var(--font-playfair)', fontSize: '36px', fontWeight: '700', color: '#1a1a1a', letterSpacing: '-1px', lineHeight: 1, marginBottom: '8px' }}>
+          <div style={{ fontSize: '14px', fontWeight: 600, color: '#2B5EA7', marginBottom: '12px' }}>Member Portal</div>
+          <h1 style={{ fontFamily: 'var(--font-inter)', fontSize: '40px', fontWeight: '700', color: '#0d1e36', letterSpacing: '-0.028em', lineHeight: 1.05, marginBottom: '12px' }}>
             Welcome back.
           </h1>
-          <p style={{ fontFamily: 'var(--font-inter)', fontSize: '14px', color: '#8a8070', fontStyle: 'italic' }}>
+          <p style={{ fontFamily: 'var(--font-inter)', fontSize: '16px', color: '#56657a' }}>
             Sign in to access your dashboard.
           </p>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginBottom: '24px' }}>
           <div>
-            <label style={{ display: 'block', fontFamily: 'var(--font-inter)', fontSize: '9px', color: '#8a8070', letterSpacing: '0.12em', textTransform: 'uppercase' as const, marginBottom: '6px' }}>Email Address</label>
+            <label style={{ display: 'block', fontFamily: 'var(--font-inter)', fontSize: '14px', fontWeight: 500, color: '#0d1e36', marginBottom: '8px' }}>Email Address</label>
             <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com"
-              style={{ width: '100%', background: '#ffffff', border: '0.5px solid rgba(26,26,26,0.12)', borderRadius: '10px', padding: '12px 14px', fontFamily: 'var(--font-inter)', fontSize: '14px', color: '#1a1a1a', outline: 'none', transition: 'border-color 0.2s', boxSizing: 'border-box' as const }}
+              style={{ width: '100%', background: '#ffffff', border: '1px solid rgba(13,30,54,0.2)', borderRadius: '10px', padding: '13px 14px', fontFamily: 'var(--font-inter)', fontSize: '16px', color: '#0d1e36', outline: 'none', transition: 'border-color 0.2s', boxSizing: 'border-box' as const }}
               onFocus={e => e.target.style.borderColor = '#2B5EA7'}
-              onBlur={e => e.target.style.borderColor = 'rgba(26,26,26,0.12)'}
+              onBlur={e => e.target.style.borderColor = 'rgba(13,30,54,0.2)'}
             />
           </div>
           <div>
-            <label style={{ display: 'block', fontFamily: 'var(--font-inter)', fontSize: '9px', color: '#8a8070', letterSpacing: '0.12em', textTransform: 'uppercase' as const, marginBottom: '6px' }}>Password</label>
+            <label style={{ display: 'block', fontFamily: 'var(--font-inter)', fontSize: '14px', fontWeight: 500, color: '#0d1e36', marginBottom: '8px' }}>Password</label>
             <input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" onKeyDown={e => e.key === 'Enter' && handleSubmit()}
-              style={{ width: '100%', background: '#ffffff', border: '0.5px solid rgba(26,26,26,0.12)', borderRadius: '10px', padding: '12px 14px', fontFamily: 'var(--font-inter)', fontSize: '14px', color: '#1a1a1a', outline: 'none', transition: 'border-color 0.2s', boxSizing: 'border-box' as const }}
+              style={{ width: '100%', background: '#ffffff', border: '1px solid rgba(13,30,54,0.2)', borderRadius: '10px', padding: '13px 14px', fontFamily: 'var(--font-inter)', fontSize: '16px', color: '#0d1e36', outline: 'none', transition: 'border-color 0.2s', boxSizing: 'border-box' as const }}
               onFocus={e => e.target.style.borderColor = '#2B5EA7'}
-              onBlur={e => e.target.style.borderColor = 'rgba(26,26,26,0.12)'}
+              onBlur={e => e.target.style.borderColor = 'rgba(13,30,54,0.2)'}
             />
           </div>
         </div>
@@ -143,7 +141,7 @@ export default function Login() {
         )}
 
         <button onClick={handleSubmit} disabled={loading}
-          style={{ width: '100%', background: '#2B5EA7', color: '#ffffff', fontFamily: 'var(--font-inter)', fontSize: '12px', letterSpacing: '0.1em', textTransform: 'uppercase' as const, padding: '14px', border: 'none', cursor: loading ? 'not-allowed' : 'pointer', borderRadius: '10px', fontWeight: '700', opacity: loading ? 0.7 : 1, transition: 'all 0.2s', marginBottom: '20px' }}
+          style={{ width: '100%', background: '#2B5EA7', color: '#ffffff', fontFamily: 'var(--font-inter)', fontSize: '16px', padding: '15px', border: 'none', cursor: loading ? 'not-allowed' : 'pointer', borderRadius: '10px', fontWeight: '500', opacity: loading ? 0.7 : 1, transition: 'all 0.2s', marginBottom: '20px' }}
           onMouseEnter={e => { if (!loading) e.currentTarget.style.background = '#1a4a8f' }}
           onMouseLeave={e => e.currentTarget.style.background = '#2B5EA7'}
         >
@@ -151,10 +149,10 @@ export default function Login() {
         </button>
 
         <div style={{ textAlign: 'center' as const }}>
-          <a href="/" style={{ fontFamily: 'var(--font-inter)', fontSize: '12px', color: '#8a8070', textDecoration: 'none', transition: 'color 0.2s' }}
+          <Link href="/" style={{ fontFamily: 'var(--font-inter)', fontSize: '14px', color: '#56657a', textDecoration: 'none', transition: 'color 0.2s' }}
             onMouseEnter={e => e.currentTarget.style.color = '#2B5EA7'}
-            onMouseLeave={e => e.currentTarget.style.color = '#8a8070'}
-          >← Back to Flow Capitals</a>
+            onMouseLeave={e => e.currentTarget.style.color = '#56657a'}
+          >← Back to Flow Capitals</Link>
         </div>
       </div>
     </div>

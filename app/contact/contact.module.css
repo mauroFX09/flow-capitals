@@ -1,0 +1,12 @@
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+.field { display: block; margin-bottom: 18px; font-size: 14px; font-weight: 500; color: #0d1e36; }
+div.field { margin-bottom: 8px; }
+.field input, .field textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 8px; padding: 13px 14px; font-family: var(--font-inter); font-size: 16px; font-weight: 400; color: #0d1e36; background: #ffffff; border: 1px solid rgba(13, 30, 54, 0.2); border-radius: 10px; outline: none; transition: border-color 0.2s, box-shadow 0.2s; }
+.field textarea { resize: vertical; }
+.field ::placeholder { color: #6b7a8e; }
+.field input:focus, .field textarea:focus { border-color: #2B5EA7; box-shadow: 0 0 0 3px rgba(43, 94, 167, 0.15); }
+.subjects { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+.subjects button { padding: 12px 14px; font-family: var(--font-inter); font-size: 14px; text-align: left; color: #56657a; background: #ffffff; border: 1px solid rgba(13, 30, 54, 0.2); border-radius: 10px; cursor: pointer; transition: border-color 0.2s, color 0.2s; }
+.subjects button[aria-pressed='true'] { color: #2B5EA7; font-weight: 600; border-color: #2B5EA7; background: #eef4fc; }
+.error { margin-bottom: 16px; padding: 12px 14px; font-size: 14px; color: #a83232; background: #fdf1f1; border-radius: 10px; }
+@media (max-width: 1023px) { .pair { grid-template-columns: 1fr; } }
