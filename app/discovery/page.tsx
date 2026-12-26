@@ -65,7 +65,7 @@ export default function Discovery() {
             <div className={s.pair}>
               {FOUNDERS.map(f => (
                 <figure key={f.name}>
-                  <div className={u.photo}><Image src={f.photo} alt={f.name} fill sizes="(max-width: 767px) 50vw, 260px" loading="eager" /></div>
+                  <div className={u.photo}><Image src={f.art} alt={f.artAlt} fill sizes="(max-width: 767px) 50vw, 260px" loading="eager" /></div>
                   <figcaption>{f.name}</figcaption>
                 </figure>
               ))}

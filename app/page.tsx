@@ -345,7 +345,7 @@ export default function Home() {
             {FOUNDERS.map(f => (
               <article key={f.name}>
                 <div className={u.photo}>
-                  <Image src={f.photo} alt={f.name} fill sizes="(max-width: 767px) 100vw, 540px" />
+                  <Image src={f.art} alt={f.artAlt} fill sizes="(max-width: 767px) 100vw, 540px" />
                 </div>
                 <h3 className={s.founderName}>{f.name}</h3>
                 <div className={s.founderRole}>{f.role}</div>
