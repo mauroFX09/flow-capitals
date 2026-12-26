@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { BUSINESS, LEGAL_LINKS } from '@/lib/legal'
 import u from './site.module.css'
 
 const PLATFORM = [
@@ -14,11 +15,6 @@ const SOCIALS = [
   { label: 'YouTube', href: '#' },
   { label: 'Discord', href: '#' },
 ]
-const LEGAL = [
-  { label: 'Privacy Policy', href: '#' },
-  { label: 'Terms & Conditions', href: '#' },
-  { label: 'Cookie Policy', href: '#' },
-]
 
 export default function Footer() {
   return (
@@ -28,9 +24,11 @@ export default function Footer() {
           <div>
             <Link href="/" className={u.logo}><i className={u.logoMark} /><b>FLOW <span>CAPITALS</span></b></Link>
             <p>Trading education built from years of failure. The blueprint. Now it is yours.</p>
-            <a href="mailto:hello@flowcapitals.com">hello@flowcapitals.com</a>
+            {BUSINESS.email
+              ? <a href={`mailto:${BUSINESS.email}`}>{BUSINESS.email}</a>
+              : <Link href="/contact">Contact us</Link>}
           </div>
-          {([['Platform', PLATFORM], ['Socials', SOCIALS], ['Legal', LEGAL]] as const).map(([title, links]) => (
+          {([['Platform', PLATFORM], ['Socials', SOCIALS], ['Legal', LEGAL_LINKS]] as const).map(([title, links]) => (
             <div key={title}>
               <div className={u.footTitle}>{title}</div>
               {links.map(l => l.href === '#'

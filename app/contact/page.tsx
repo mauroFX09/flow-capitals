@@ -1,7 +1,9 @@
 'use client'
+import Link from 'next/link'
 import { useState } from 'react'
 import Nav from '@/components/Nav'
 import Footer from '@/components/Footer'
+import { BUSINESS } from '@/lib/legal'
 import u from '@/components/site.module.css'
 import s from './contact.module.css'
 
@@ -60,7 +62,7 @@ export default function Contact() {
             <p className={u.lead}>
               Whether you have a question about membership, want to apply for Premium, or just want to know if Flow Capitals is the right fit — send us a message and we will get back to you within 24 hours.
             </p>
-            <a href="mailto:hello@flowcapitals.com" className={u.textLink} style={{ marginTop: '20px', fontSize: '18px' }}>hello@flowcapitals.com</a>
+            {BUSINESS.email && <a href={`mailto:${BUSINESS.email}`} className={u.textLink} style={{ marginTop: '20px', fontSize: '18px' }}>{BUSINESS.email}</a>}
 
             {/* Larger screens only: on phones the form follows the intro straight away */}
             <div className={u.desktopOnly}>
@@ -111,6 +113,9 @@ export default function Contact() {
                 <button onClick={handleSend} disabled={sending} className={`${u.btn} ${u.primary}`} style={{ width: '100%' }}>
                   {sending ? 'Sending…' : 'Send Message →'}
                 </button>
+                <p className={u.small} style={{ marginTop: '14px' }}>
+                  We use your details to answer you. Read our <Link href="/privacy" style={{ color: '#2B5EA7' }}>Privacy Policy</Link>.
+                </p>
               </>
             )}
           </div>
